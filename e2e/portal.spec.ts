@@ -1,0 +1,269 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+const fixture = JSON.parse(
+  readFileSync(
+    new URL("../artifacts/verification/bsc-read-fixture.json", import.meta.url),
+    "utf8",
+  ),
+);
+import { encodeAbiParameters, encodeFunctionData, parseAbi } from "viem";
+const vestedSelector = encodeFunctionData({
+  abi: parseAbi([
+    "function vestedAmount(address,uint64) view returns(uint256)",
+  ]),
+  functionName: "vestedAmount",
+  args: ["0x368f4FB7884Bd182E45970eE1b8Becb9E53fd975", 0n],
+}).slice(0, 10);
+test.beforeEach(async ({ page }) => {
+  if (process.env.RUN_LIVE_UI === "1") return;
+  await page.route("https://bsc-dataseed.bnbchain.org/**", async (route) => {
+    const body = route.request().postDataJSON();
+    const respond = (req: { id: number; method: string; params: any[] }) => {
+      let result: unknown;
+      if (req.method === "eth_chainId") result = "0x38";
+      else if (req.method === "eth_getBlockByNumber") result = fixture.block;
+      else if (req.method === "eth_getCode")
+        result = (fixture.code as Record<string, string>)[
+          req.params[0].toLowerCase()
+        ];
+      else if (req.method === "eth_call") {
+        const call = req.params[0];
+        result =
+          (fixture.calls as Record<string, string>)[
+            call.to.toLowerCase() + ":" + call.data.toLowerCase()
+          ] ||
+          (call.data.startsWith(vestedSelector)
+            ? encodeAbiParameters(
+                [{ type: "uint256" }],
+                [3000000n * 10n ** 18n],
+              )
+            : "0x");
+      } else if (req.method === "eth_estimateGas") result = "0x186a0";
+      else if (req.method === "eth_gasPrice") result = "0x5f5e100";
+      else throw Error("Unexpected RPC " + req.method);
+      return { jsonrpc: "2.0", id: req.id, result };
+    };
+    await route.fulfill({
+      json: Array.isArray(body) ? body.map(respond) : respond(body),
+    });
+  });
+});
+async function injectWallet(
+  page: import("@playwright/test").Page,
+  account = "0xFFD3155A284e2AAd3A86D45E84A9d7e5d9e4fEC5",
+  chain = "0x38",
+) {
+  await page.addInitScript(
+    ({ account, chain }) => {
+      const events: Record<string, ((value: unknown) => void)[]> = {};
+      let currentChain = chain;
+      Object.defineProperty(window, "ethereum", {
+        value: {
+          isMetaMask: true,
+          on: (event: string, cb: (value: unknown) => void) =>
+            (events[event] ||= []).push(cb),
+          removeListener: (event: string, cb: (value: unknown) => void) => {
+            events[event] = (events[event] || []).filter((fn) => fn !== cb);
+          },
+          request: async ({ method }: { method: string }) => {
+            if (method === "eth_requestAccounts" || method === "eth_accounts")
+              return [account];
+            if (method === "eth_chainId") return currentChain;
+            if (method === "wallet_requestPermissions")
+              return [{ parentCapability: "eth_accounts" }];
+            if (method === "wallet_switchEthereumChain") {
+              currentChain = "0x38";
+              events.chainChanged?.forEach((cb) => cb(currentChain));
+              return null;
+            }
+            if (method === "eth_sendTransaction")
+              throw new Error("UNEXPECTED TRANSACTION");
+            return null;
+          },
+        },
+      });
+    },
+    { account, chain },
+  );
+}
+async function connectWallet(page: import("@playwright/test").Page) {
+  await page.getByRole("button", { name: "지갑 연결", exact: true }).click();
+  await page.getByRole("button", { name: "MetaMask / Browser wallet" }).click();
+}
+test("simple Korean default, English selection persists, keyboard dialog", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "GOTCAR 토큰 수령" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Claim your GOTCAR" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page
+    .getByRole("button", { name: "Connect wallet", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  expect(errors).toEqual([]);
+});
+test("registered wallet sees reviewed on-chain allocation and blocks unknown contracts", async ({
+  page,
+}) => {
+  await injectWallet(page);
+  await page.goto("/");
+  await connectWallet(page);
+  await expect(page.locator(".big-number")).toHaveText("3,000,000");
+  await expect(
+    page.getByText("락업 해제 (클리프 종료)", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "GOTCAR 수령하기" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "컨트랙트 직접 조회" }).click();
+  await page
+    .getByLabel("베스팅 컨트랙트 주소")
+    .fill("0x1111111111111111111111111111111111111111");
+  await page.getByRole("button", { name: "조회", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "공식 등록 및 검증이 완료된 컨트랙트만 조회할 수 있습니다.",
+  );
+  await page.getByRole("button", { name: "연결 해제", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "지갑 연결", exact: true }),
+  ).toBeVisible();
+});
+test("unregistered wallet sees a localized empty state", async ({ page }) => {
+  await injectWallet(page, "0x1111111111111111111111111111111111111111");
+  await page.goto("/");
+  await connectWallet(page);
+  await expect(
+    page.getByText("등록된 베스팅이 없습니다.", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(
+    page.getByText("No vesting allocation found.", { exact: true }),
+  ).toBeVisible();
+});
+test("wrong network blocks claims and allows switching", async ({ page }) => {
+  await injectWallet(page, undefined, "0x1");
+  await page.goto("/");
+  await connectWallet(page);
+  await expect(page.getByText("BNB Smart Chain에 연결해주세요.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "GOTCAR 수령하기" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "BNB Smart Chain으로 전환" }).click();
+  await expect(
+    page.getByText("BNB Smart Chain에 연결해주세요."),
+  ).not.toBeVisible();
+});
+test("mobile layout has no horizontal overflow, both languages", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await injectWallet(page);
+  await page.goto("/");
+  await connectWallet(page);
+  for (const label of ["한국어", "EN"]) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await page.screenshot({ path: "artifacts/mobile.png", fullPage: true });
+});
+test("desktop preview", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.goto("/");
+  await page.screenshot({ path: "artifacts/desktop.png", fullPage: true });
+});
+test("time zone choice persists and future query displays contract-derived amount", async ({
+  page,
+}) => {
+  await injectWallet(page);
+  await page.goto("/");
+  await connectWallet(page);
+  await page
+    .getByLabel("표시 시간대", { exact: true })
+    .selectOption("America/New_York");
+  await page.reload();
+  await expect(page.getByLabel("표시 시간대", { exact: true })).toHaveValue(
+    "America/New_York",
+  );
+  await page.getByText("수령 일정 확인", { exact: true }).click();
+  await expect(
+    page.getByLabel("조회할 날짜·시각 · America/New_York"),
+  ).toBeEnabled();
+  await page
+    .getByLabel("조회할 날짜·시각 · America/New_York")
+    .fill("2090-11-28T19:00");
+  await expect(
+    page.getByRole("button", { name: "해당 시각 수량 조회" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "해당 시각 수량 조회" }).click();
+  await expect(page.getByRole("status")).toContainText("3000000 GOTCAR");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.getByLabel("Time zone", { exact: true })).toHaveValue(
+    "America/New_York",
+  );
+});
+
+test("claim prepares a review with gas estimate without signing", async ({
+  page,
+}) => {
+  await injectWallet(page);
+  await page.goto("/");
+  await connectWallet(page);
+  await expect(
+    page.getByRole("button", { name: "GOTCAR 수령하기" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "GOTCAR 수령하기" }).click();
+  await expect(page.getByRole("dialog")).toContainText("수령 내용 확인");
+  await expect(page.getByRole("dialog")).toContainText("3,000,000 GOTCAR");
+  await expect(page.getByRole("dialog")).toContainText("예상 네트워크 수수료");
+  await page.getByRole("button", { name: "취소", exact: true }).click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+});
+test("RPC failure clears current amounts and blocks claims", async ({
+  page,
+}) => {
+  await page.route("https://bsc-dataseed.bnbchain.org/**", (route) =>
+    route.abort(),
+  );
+  await injectWallet(page);
+  await page.goto("/");
+  await connectWallet(page);
+  await expect(page.getByRole("alert")).toContainText(
+    "네트워크 조회에 실패했습니다.",
+  );
+  await expect(page.locator(".big-number")).toHaveText("—");
+  await expect(
+    page.getByRole("button", { name: "GOTCAR 수령하기" }),
+  ).toBeDisabled();
+});
+
+test("live dashboard read-only", async ({ page }) => {
+  test.skip(process.env.RUN_LIVE_UI !== "1");
+  await injectWallet(page);
+  await page.goto("/");
+  await connectWallet(page);
+  await expect(page.locator(".big-number")).toHaveText("3,000,000", {
+    timeout: 45000,
+  });
+  await expect(
+    page.getByRole("button", { name: "GOTCAR 수령하기" }),
+  ).toBeEnabled();
+  await page.screenshot({
+    path: "artifacts/live-connected.png",
+    fullPage: true,
+  });
+});
