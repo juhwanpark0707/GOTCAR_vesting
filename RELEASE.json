@@ -1,0 +1,15 @@
+{
+  "name": "gotcar-claim-portal",
+  "createdAt": "2026-11-30T10:36:38.092Z",
+  "sourceFiles": 49,
+  "target": "Vercel / Vite / Node 24",
+  "rootDirectory": ".",
+  "excludes": [
+    ".git",
+    ".openai",
+    ".vercel",
+    "node_modules",
+    "dist",
+    "local environment files"
+  ]
+}
