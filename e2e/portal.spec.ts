@@ -16,6 +16,9 @@ const vestedSelector = encodeFunctionData({
 }).slice(0, 10);
 test.beforeEach(async ({ page }) => {
   if (process.env.RUN_LIVE_UI === "1") return;
+  await page.route('**/api/sponsor', route => route.fulfill({ json: {
+    enabled: false, sponsorAddress: '0x3D1380CC11D218a5e3916439b797b3C0D5B58ECe',
+  } }));
   await page.route("https://bsc-dataseed.bnbchain.org/**", async (route) => {
     const body = route.request().postDataJSON();
     const respond = (req: { id: number; method: string; params: any[] }) => {
@@ -58,6 +61,9 @@ async function injectWallet(
       if (!localStorage.getItem('gotcar-language-v2')) localStorage.setItem('gotcar-language-v2','ko');
       const events: Record<string, ((value: unknown) => void)[]> = {};
       let currentChain = chain;
+      // A fresh wallet has not authorized this origin. Returning an account
+      // before permission races wagmi's reconnect against the connect dialog.
+      let authorized = false;
       Object.defineProperty(window, "ethereum", {
         value: {
           isMetaMask: true,
@@ -67,11 +73,12 @@ async function injectWallet(
             events[event] = (events[event] || []).filter((fn) => fn !== cb);
           },
           request: async ({ method }: { method: string }) => {
-            if (method === "eth_requestAccounts" || method === "eth_accounts")
-              return [account];
+            if (method === "eth_requestAccounts") { authorized = true; return [account]; }
+            if (method === "eth_accounts") return authorized ? [account] : [];
             if (method === "eth_chainId") return currentChain;
-            if (method === "wallet_requestPermissions")
-              return [{ parentCapability: "eth_accounts" }];
+            if (method === "wallet_requestPermissions") {
+              authorized = true; return [{ parentCapability: "eth_accounts" }];
+            }
             if (method === "wallet_switchEthereumChain") {
               currentChain = "0x38";
               events.chainChanged?.forEach((cb) => cb(currentChain));
