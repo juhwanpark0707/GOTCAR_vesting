@@ -3,6 +3,7 @@ import {
   encodeFunctionData,
   getAddress,
   isAddressEqual,
+  hashTypedData,
   type Address,
   type EIP1193Provider,
 } from "viem";
@@ -11,6 +12,7 @@ import { vestingContracts } from "./config/vestingContracts";
 import { tokenAddress } from "./config/token";
 import { ozV5Abi } from "./contracts/abi/ozV5";
 import { requireReviewed } from "./contracts/policy";
+import { checkedIntent } from './sponsorClient';
 
 // WalletConnect's official Universal Provider, without unrelated sign-in,
 // embedded-wallet, payment or token-approval SDKs. QR is rendered locally.
@@ -89,6 +91,22 @@ export function gotcarWalletConnect(projectId: string, rpcUrl: string) {
         if (method === "eth_chainId") return `0x${currentChain.toString(16)}`;
         if (method === "eth_accounts" || method === "eth_requestAccounts")
           return accounts();
+        if (method === 'eth_signTypedData_v4') {
+          const [signer, encoded] = params as [Address, string];
+          const data = JSON.parse(encoded);
+          const item = vestingContracts.find(v =>
+            isAddressEqual(v.contractAddress, data.domain?.verifyingContract) &&
+            isAddressEqual(v.beneficiary, signer));
+          if (!item || currentChain !== 56 || !accounts().some(a => isAddressEqual(a, signer)))
+            throw new Error('Sponsor verification failed');
+          requireReviewed(item);
+          const expected = checkedIntent({ beneficiary: data.message?.beneficiary,
+            contract: item.contractAddress, nonce: data.message?.nonce,
+            deadline: Number(data.message?.deadline), audience: data.message?.audience },
+            data.message?.nonce, item, signer);
+          if (hashTypedData(data) !== hashTypedData(expected)) throw new Error('Sponsor verification failed');
+          return client.request({ method, params: params as unknown[] }, 'eip155:56');
+        }
         if (method === "eth_sendTransaction") {
           const [tx] = params as [
             { to: Address; from: Address; data: string; value?: string },
@@ -140,7 +158,7 @@ export function gotcarWalletConnect(projectId: string, rpcUrl: string) {
             namespaces: {
               eip155: {
                 chains: ["eip155:56"],
-                methods: ["eth_sendTransaction"],
+                methods: ["eth_sendTransaction", "eth_signTypedData_v4"],
                 events: ["accountsChanged", "chainChanged"],
                 rpcMap: { "56": rpcUrl },
               },

@@ -14,15 +14,19 @@ import { tokenAddress } from "../config/token";
 import { vestingContracts, type Allocation } from "../config/vestingContracts";
 import { readVesting, type VestingSnapshot } from "../contracts/adapters/ozV5";
 import { ozV5Abi } from "../contracts/abi/ozV5";
+import { sponsorAvailable, sponsorRequest, checkedIntent } from '../sponsorClient';
+import { sponsorAddress, type ClaimIntent } from '../config/sponsor';
 
 type Review = {
   item: Allocation;
   snapshot: VestingSnapshot;
   fee: string;
   account: `0x${string}`;
+  sponsored?: boolean;
 };
 type Pending = {
-  hash: Hash;
+  hash?: Hash;
+  sponsorId?: string;
   account: `0x${string}`;
   contract: `0x${string}`;
   token: `0x${string}`;
@@ -33,7 +37,8 @@ function loadPending(): Pending | undefined {
     const value = JSON.parse(localStorage.getItem(pendingKey) || "null");
     if (
       value &&
-      /^0x[\da-f]{64}$/i.test(value.hash) &&
+      ((value.hash && /^0x[\da-f]{64}$/i.test(value.hash)) ||
+        (value.sponsorId && /^0x[\da-f]{64}$/i.test(value.sponsorId))) &&
       [value.account, value.contract, value.token].every((v) =>
         /^0x[\da-f]{40}$/i.test(v),
       )
@@ -56,16 +61,32 @@ export function useClaim(onSuccess: () => void) {
   const [error, setError] = useState<unknown>();
   const [hash, setHash] = useState<Hash | undefined>(pending?.hash);
   const [received, setReceived] = useState<bigint>();
+  const sponsorship = useQuery({ queryKey: ['sponsor-available'], queryFn: sponsorAvailable, staleTime: 60_000 });
   const busy =
     stage === "checking" || stage === "signature" || stage === "pending";
   const receiptQuery = useQuery({
-    queryKey: ["claim-receipt", pending?.hash],
+    queryKey: ["claim-receipt", pending?.sponsorId, pending?.hash],
     enabled: !!pending,
     retry: false,
     refetchInterval: 10_000,
-    queryFn: () =>
-      publicClient.waitForTransactionReceipt({
-        hash: pending!.hash,
+    queryFn: async () => {
+      let txHash = pending!.hash;
+      if (pending!.sponsorId) {
+        let status: { state: string; hash?: Hash } | undefined;
+        try { status = await sponsorRequest(undefined, pending!.sponsorId); }
+        catch (error) { if (!txHash) throw error; }
+        if (status?.state === 'failed') return { status: 'reverted' as const, logs: [] };
+        txHash = status?.hash || txHash;
+        if (!txHash) return null;
+        if (txHash !== pending!.hash) {
+          const next = { ...pending!, hash: txHash };
+          localStorage.setItem(pendingKey, JSON.stringify(next));
+          setPending(next); setHash(txHash);
+        }
+      }
+      if (!txHash) return null;
+      return publicClient.waitForTransactionReceipt({
+        hash: txHash,
         confirmations: 2,
         timeout: 25_000,
         onReplaced: (replacement) => {
@@ -74,7 +95,8 @@ export function useClaim(onSuccess: () => void) {
           setHash(next.hash);
           setPending(next);
         },
-      }),
+      });
+    },
   });
   useEffect(() => {
     if (!pending || !receiptQuery.data) return;
@@ -137,12 +159,13 @@ export function useClaim(onSuccess: () => void) {
       await checkSession(address);
       const snapshot = await readVesting(item, address);
       if (snapshot.claimable === 0n) throw new Error("No tokens");
+      const sponsored = await sponsorAvailable();
       const params = {
         address: item.contractAddress,
         abi: ozV5Abi,
         functionName: "release" as const,
         args: [tokenAddress] as const,
-        account: address,
+        account: sponsored ? sponsorAddress : address,
       };
       await publicClient.simulateContract(params);
       const [gas, gasPrice] = await Promise.all([
@@ -154,6 +177,7 @@ export function useClaim(onSuccess: () => void) {
         item,
         snapshot,
         account: address,
+        sponsored,
         fee: formatEther((gas * gasPrice * 120n) / 100n),
       });
       setStage("idle");
@@ -187,6 +211,31 @@ export function useClaim(onSuccess: () => void) {
       await checkSession(selected.account);
       const snapshot = await readVesting(selected.item, selected.account);
       if (snapshot.claimable === 0n) throw new Error("No tokens");
+      if (selected.sponsored) {
+        const challenge = await sponsorRequest<{ id: string; intent: ClaimIntent }>({
+          action: 'challenge', beneficiary: selected.account, allocationId: selected.item.id,
+        });
+        const typedData = checkedIntent(challenge.intent, challenge.id, selected.item, selected.account);
+        await checkSession(selected.account);
+        setStage('signature');
+        const signature = await wallet.signTypedData({ ...typedData, account: selected.account });
+        await checkSession(selected.account);
+        const next: Pending = { sponsorId: challenge.id, account: selected.account,
+          contract: selected.item.contractAddress, token: tokenAddress };
+        // Persist before POST. Even if the response is lost, polling recovers the
+        // exact transaction; never silently fall back to charging the investor.
+        localStorage.setItem(pendingKey, JSON.stringify(next));
+        submitted = true; setPending(next); setStage('pending');
+        try {
+          const result = await sponsorRequest<{ hash?: Hash }>({ action: 'claim', id: challenge.id, signature });
+          if (result.hash) {
+            next.hash = result.hash;
+            localStorage.setItem(pendingKey, JSON.stringify(next));
+            setPending({ ...next }); setHash(result.hash);
+          }
+        } catch { /* retain pending ID until server can determine the outcome */ }
+        return;
+      }
       const { request } = await publicClient.simulateContract({
         address: selected.item.contractAddress,
         abi: ozV5Abi,
@@ -235,5 +284,6 @@ export function useClaim(onSuccess: () => void) {
     prepare,
     submit,
     cancel,
+    sponsored: sponsorship.data === true,
   };
 }

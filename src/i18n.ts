@@ -47,6 +47,10 @@ export const messages = {
     safety:
       "GOTCAR는 토큰 수령을 위해 개인 키, 시드 구문 또는 토큰 사용 승인을 요청하지 않습니다.",
     gas: "수령 시 BNB 네트워크 가스비가 필요합니다.",
+    sponsoredGas: 'GOTCAR가 가스비를 부담합니다. 지갑에 BNB가 없어도 수령할 수 있습니다.',
+    sponsoredFee: '무료 · GOTCAR 부담 (요청 서명만 필요)',
+    sponsoredConfirm: '무료 수령 요청 서명',
+    sponsorUnavailable: '가스비 대납 요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.',
     website: "공식 웹사이트",
     support: "고객지원",
     walletMissing:
@@ -144,6 +148,10 @@ export const messages = {
     safety:
       "GOTCAR will never ask for your private key, seed phrase, or token approval to claim vested tokens.",
     gas: "A small BNB network gas fee is required to claim.",
+    sponsoredGas: 'GOTCAR pays the network fee. You can claim without BNB in your wallet.',
+    sponsoredFee: 'Free · paid by GOTCAR (request signature only)',
+    sponsoredConfirm: 'Sign free claim request',
+    sponsorUnavailable: 'The sponsored claim is unavailable. Please try again later.',
     website: "Official website",
     support: "Support",
     walletMissing:
@@ -200,6 +208,7 @@ export function localError(error: unknown, t: Text) {
   if (/reject|denied|4001/i.test(msg)) return t.rejected;
   if (/insufficient funds/i.test(msg)) return t.insufficient;
   if (/changed/i.test(msg)) return t.changed;
+  if (/sponsor/i.test(msg)) return t.sponsorUnavailable;
   if (/verification pending|not been configured/i.test(msg))
     return t.setupDetail;
   if (/beneficiary|bytecode|unexpected|inconsistent/i.test(msg))

@@ -23,6 +23,9 @@ const mock = vi.hoisted(() => {
     gasPrice: vi.fn(),
     receipt: vi.fn(),
     write: vi.fn(),
+    sign: vi.fn(),
+    sponsorAvailable: vi.fn(),
+    sponsorRequest: vi.fn(),
     chain: vi.fn(),
     addresses: vi.fn(),
     state: {
@@ -39,6 +42,7 @@ vi.mock("wagmi", () => ({
       getChainId: mock.chain,
       getAddresses: mock.addresses,
       writeContract: mock.write,
+      signTypedData: mock.sign,
     },
   }),
 }));
@@ -59,6 +63,10 @@ vi.mock("../src/config/vestingContracts", () => ({
 }));
 vi.mock("../src/contracts/adapters/ozV5", () => ({
   readVesting: mock.snapshot,
+}));
+vi.mock('../src/sponsorClient', async original => ({
+  ...await original<typeof import('../src/sponsorClient')>(),
+  sponsorAvailable: mock.sponsorAvailable, sponsorRequest: mock.sponsorRequest,
 }));
 import { useClaim } from "../src/hooks/useClaim";
 import type { Allocation } from "../src/config/vestingContracts";
@@ -84,12 +92,47 @@ beforeEach(() => {
   mock.gasPrice.mockResolvedValue(1n);
   mock.write.mockResolvedValue(`0x${"a".repeat(64)}`);
   mock.receipt.mockImplementation(() => new Promise(() => {}));
+  mock.sponsorAvailable.mockResolvedValue(false);
 });
 afterEach(() => {
   cleanup();
   client.clear();
 });
 describe("claim lifecycle with mocked wallet, NO asset movement", () => {
+  it('sponsors a zero-BNB user through a free scoped signature, never a user-paid transaction', async () => {
+    mock.sponsorAvailable.mockResolvedValue(true);
+    const id = `0x${'b'.repeat(64)}`;
+    mock.sponsorRequest.mockImplementation((body) => body?.action === 'challenge' ? Promise.resolve({ id,
+      intent: { beneficiary: mock.account, contract: mock.item.contractAddress, nonce: id,
+        deadline: Math.floor(Date.now() / 1000) + 300, audience: window.location.origin } }) :
+      body?.action === 'claim' ? Promise.resolve({ hash: `0x${'a'.repeat(64)}` }) : new Promise(() => {}));
+    mock.sign.mockResolvedValue('0xab');
+    const { result } = renderHook(() => useClaim(afterSuccess), { wrapper });
+    await act(() => result.current.prepare(mock.item as Allocation));
+    expect(result.current.review?.sponsored).toBe(true);
+    expect(mock.simulate.mock.calls[0][0].account).toBe('0x3D1380CC11D218a5e3916439b797b3C0D5B58ECe');
+    await act(() => result.current.submit());
+    expect(mock.sign).toHaveBeenCalledTimes(1);
+    expect(mock.sign.mock.calls[0][0].domain.name).toBe('GOTCAR Sponsored Claim');
+    expect(mock.write).not.toHaveBeenCalled();
+    expect(result.current.stage).toBe('pending');
+    expect(localStorage.getItem('gotcar-pending-claim-v1')).toContain(id);
+  });
+  it('keeps a recoverable sponsored request after a lost server response without charging the user', async () => {
+    mock.sponsorAvailable.mockResolvedValue(true);
+    const id = `0x${'c'.repeat(64)}`;
+    mock.sponsorRequest.mockImplementation((body) => body?.action === 'challenge' ? Promise.resolve({ id,
+      intent: { beneficiary: mock.account, contract: mock.item.contractAddress, nonce: id,
+        deadline: Math.floor(Date.now() / 1000) + 300, audience: window.location.origin } }) : Promise.reject(new Error('timeout')));
+    mock.sign.mockResolvedValue('0xab');
+    const { result } = renderHook(() => useClaim(afterSuccess), { wrapper });
+    await act(() => result.current.prepare(mock.item as Allocation));
+    await act(() => result.current.submit());
+    expect(result.current.stage).toBe('pending');
+    await act(() => result.current.submit());
+    expect(mock.sign).toHaveBeenCalledTimes(1); expect(mock.write).not.toHaveBeenCalled();
+    expect(localStorage.getItem('gotcar-pending-claim-v1')).toContain(id);
+  });
   it("requires review after successful simulation and prevents duplicate submission", async () => {
     const { result } = renderHook(() => useClaim(afterSuccess), { wrapper });
     await act(() => result.current.prepare(mock.item as Allocation));

@@ -566,7 +566,7 @@ export default function App() {
             {t.setup} · {t.setupDetail}
           </p>
         )}
-        <p className="gas-note">{t.gas}</p>
+        <p className="gas-note">{claim.sponsored ? t.sponsoredGas : t.gas}</p>
       </main>
       <footer>
         <span>© {new Date().getFullYear()} GOTCAR</span>
@@ -619,10 +619,10 @@ export default function App() {
               <dt>{t.contract}</dt>
               <dd>{claim.review.item.contractAddress}</dd>
               <dt>{t.estimatedGas}</dt>
-              <dd>≈ {claim.review.fee} BNB</dd>
+              <dd>{claim.review.sponsored ? t.sponsoredFee : `≈ ${claim.review.fee} BNB`}</dd>
             </dl>
             <button className="primary" onClick={() => void claim.submit()}>
-              {t.confirm}
+              {claim.review.sponsored ? t.sponsoredConfirm : t.confirm}
             </button>
             <button className="text-button" onClick={closeModal}>
               {t.cancel}
