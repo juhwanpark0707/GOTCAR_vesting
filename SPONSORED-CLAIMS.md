@@ -13,10 +13,11 @@ user-paid transaction if the service fails.
 1. Use this address exclusively for sponsorship. Concurrent external transactions
    can consume its nonce. Keep only the intended operating BNB balance in it.
 2. Create an Upstash Redis database (Vercel Marketplace integration or Upstash
-   console). Copy its HTTPS REST URL and REST token into the server environment
-   variables listed in `.env.server.example`.
+   console). Use a dedicated database with eviction disabled, and keep its data
+   across deployments. Copy its HTTPS REST URL and REST token into the server
+   environment variables listed in `.env.server.example`.
 3. In Vercel > gotcar-claim-portal > Settings > Environment Variables, enter
-   `SPONSOR_PRIVATE_KEY` directly as a **sensitive, Production-only** variable.
+   `SPONSOR_PRIVATE_KEY` directly as a **Secret (legacy: Sensitive), Production-only** variable.
    It must control the exact sponsor address above. Do not paste it in chat,
    frontend configuration, GitHub, a screenshot, or a source file. This design
    requires trusting the Vercel server runtime with this dedicated key; a managed
