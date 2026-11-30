@@ -1,0 +1,34 @@
+{
+  "address": "0x499772E06e2E913626c5DAE866b61B36E6F4E171",
+  "chainId": 56,
+  "blockNumber": "136582009",
+  "checkedAt": "2026-11-30T08:26:00.023Z",
+  "compiler": "0.8.25+commit.b61c2a91.Emscripten.clang",
+  "openzeppelin": "5.5.0",
+  "optimizerEnabled": false,
+  "evmVersion": "cancun",
+  "runtimeCodeHash": "0x8e387e418f537664399ad1d9d28c8028b2dac462a229825d92420899f413c387",
+  "executableRuntimeMatched": true,
+  "metadataMatched": false,
+  "verifiedImmutables": [
+    {
+      "name": "_start",
+      "value": "1793318400",
+      "offset": 1677,
+      "onchainMatches": true
+    },
+    {
+      "name": "_duration",
+      "value": "2592000",
+      "offset": 943,
+      "onchainMatches": true
+    },
+    {
+      "name": "_cliff",
+      "value": "1795910400",
+      "offset": 992,
+      "onchainMatches": true
+    }
+  ],
+  "scope": "Executable runtime byte-for-byte match after substituting on-chain immutable values. CBOR metadata excluded from executable comparison; source path/comments may differ. No transaction signed or sent."
+}
