@@ -33,7 +33,7 @@ import { formatTime, timeZones } from "./time";
 const short = (value: string) => `${value.slice(0, 6)}…${value.slice(-6)}`;
 export default function App() {
   const [lang, setLang] = useState<Language>(() =>
-    localStorage.getItem("gotcar-language") === "en" ? "en" : "ko",
+    localStorage.getItem("gotcar-language-v2") === "ko" ? "ko" : "en",
   );
   const t = messages[lang];
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -122,7 +122,7 @@ export default function App() {
   );
   useEffect(() => {
     document.documentElement.lang = lang;
-    localStorage.setItem("gotcar-language", lang);
+    localStorage.setItem("gotcar-language-v2", lang);
     document.title = `${t.title} · GOTCAR`;
   }, [lang, t.title]);
   useEffect(() => {
@@ -171,7 +171,7 @@ export default function App() {
           href={import.meta.env.BASE_URL}
           aria-label="GOTCAR"
         >
-          <span className="brand-mark">G</span>
+          <img className="brand-mark" src={`${import.meta.env.BASE_URL}gotcar-logo.png`} alt="GOTCAR logo" width={38} height={38} />
           <span>
             GOTCAR<span className="brand-caption">Claim Portal</span>
           </span>
