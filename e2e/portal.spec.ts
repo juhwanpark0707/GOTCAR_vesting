@@ -63,7 +63,7 @@ async function injectWallet(
       let currentChain = chain;
       // A fresh wallet has not authorized this origin. Returning an account
       // before permission races wagmi's reconnect against the connect dialog.
-      let authorized = false;
+      let authorized = localStorage.getItem('gotcar-test-wallet-authorized') === 'true';
       Object.defineProperty(window, "ethereum", {
         value: {
           isMetaMask: true,
@@ -73,11 +73,13 @@ async function injectWallet(
             events[event] = (events[event] || []).filter((fn) => fn !== cb);
           },
           request: async ({ method }: { method: string }) => {
-            if (method === "eth_requestAccounts") { authorized = true; return [account]; }
+            if (method === "eth_requestAccounts") {
+              authorized = true; localStorage.setItem('gotcar-test-wallet-authorized', 'true'); return [account];
+            }
             if (method === "eth_accounts") return authorized ? [account] : [];
             if (method === "eth_chainId") return currentChain;
             if (method === "wallet_requestPermissions") {
-              authorized = true; return [{ parentCapability: "eth_accounts" }];
+              authorized = true; localStorage.setItem('gotcar-test-wallet-authorized', 'true'); return [{ parentCapability: "eth_accounts" }];
             }
             if (method === "wallet_switchEthereumChain") {
               currentChain = "0x38";
