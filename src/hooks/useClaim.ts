@@ -72,9 +72,11 @@ export function useClaim(onSuccess: () => void) {
     queryFn: async () => {
       let txHash = pending!.hash;
       if (pending!.sponsorId) {
-        const status = await sponsorRequest<{ state: string; hash?: Hash }>(undefined, pending!.sponsorId);
-        if (status.state === 'failed') return { status: 'reverted' as const, logs: [] };
-        txHash = status.hash || txHash;
+        let status: { state: string; hash?: Hash } | undefined;
+        try { status = await sponsorRequest(undefined, pending!.sponsorId); }
+        catch (error) { if (!txHash) throw error; }
+        if (status?.state === 'failed') return { status: 'reverted' as const, logs: [] };
+        txHash = status?.hash || txHash;
         if (!txHash) return null;
         if (txHash !== pending!.hash) {
           const next = { ...pending!, hash: txHash };
