@@ -55,6 +55,7 @@ async function injectWallet(
 ) {
   await page.addInitScript(
     ({ account, chain }) => {
+      if (!localStorage.getItem('gotcar-language-v2')) localStorage.setItem('gotcar-language-v2','ko');
       const events: Record<string, ((value: unknown) => void)[]> = {};
       let currentChain = chain;
       Object.defineProperty(window, "ethereum", {
@@ -90,15 +91,17 @@ async function connectWallet(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "지갑 연결", exact: true }).click();
   await page.getByRole("button", { name: "MetaMask / Browser wallet" }).click();
 }
-test("simple Korean default, English selection persists, keyboard dialog", async ({
+test("English default, Korean preference persists, keyboard dialog", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "GOTCAR 토큰 수령" }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', {name:'Claim your GOTCAR'})).toBeVisible();
+  await expect(page.getByRole('img', {name:'GOTCAR logo'})).toBeVisible();
+  await page.getByRole('button', {name:'한국어',exact:true}).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang','ko');
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Claim your GOTCAR" }),
