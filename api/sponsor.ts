@@ -1,4 +1,4 @@
-import { configured, createSponsor } from '../server/sponsor.js';
+import { configured, configurationStatus, createSponsor } from '../server/sponsor.js';
 import { sponsorAddress } from '../src/config/sponsor.js';
 
 // Standard Vercel Node function; types intentionally avoid a browser/server SDK.
@@ -9,7 +9,7 @@ export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const enabled = configured(process.env);
-  if (req.method === 'GET' && !req.query.id) { res.status(200).json({ enabled, sponsorAddress }); return; }
+  if (req.method === 'GET' && !req.query.id) { res.status(200).json({ enabled, sponsorAddress, configuration: configurationStatus(process.env) }); return; }
   if (!enabled) { res.status(503).json({ error: 'Sponsor unavailable' }); return; }
   try {
     const sponsor = createSponsor(process.env);
@@ -18,7 +18,7 @@ export default async function handler(req: Request, res: Response) {
     }
     // Origin is defence in depth; authorization is the beneficiary's scoped,
     // expiring EIP-712 signature, never an address passed from the browser.
-    if (req.method !== 'POST' || req.headers.origin !== process.env.SPONSOR_APP_ORIGIN) {
+    if (req.method !== 'POST' || req.headers.origin !== process.env.SPONSOR_APP_ORIGIN?.trim()) {
       res.status(403).json({ error: 'Sponsor invalid request' }); return;
     }
     const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as Record<string, unknown>;
