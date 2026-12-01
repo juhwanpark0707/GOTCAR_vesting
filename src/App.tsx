@@ -187,7 +187,7 @@ export default function App() {
         </div>
         <div className="claim-layout">
         <div className="claim-column">
-        <div className="timezone-row">
+        {isConnected && <div className="timezone-row">
           <label htmlFor="timezone">{t.timezone}</label>
           <div className="select-wrap">
             <select
@@ -206,7 +206,7 @@ export default function App() {
               ))}
             </select>
           </div>
-        </div>
+        </div>}
         <section className="portal" aria-label={t.title}>
           <div className="wallet-row">
             <div className="wallet-label">
@@ -241,7 +241,7 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <span className="muted">—</span>
+              <span className="muted">{t.notConnected}</span>
             )}
           </div>
           {isConnected && !correctChain && (
@@ -537,8 +537,9 @@ export default function App() {
               )}
             </>
           )}
-          <div className="security">
-            <p>{t.safety}</p>
+          <div className="guide-fee">
+            <strong>{t.guideFeeTitle}</strong>
+            <p>{t.guideFeeBody}</p>
           </div>
         </section>
         {setupIncomplete && (
@@ -546,7 +547,6 @@ export default function App() {
             {t.setup} · {t.setupDetail}
           </p>
         )}
-        <p className="gas-note">{t.sponsoredGas}</p>
         </div>
         <ClaimGuide t={t} />
         </div>

@@ -20,14 +20,12 @@ export default function ClaimGuide({ t }: { t: Text }) {
           </li>
         ))}
       </ol>
-      <div className="guide-fee">
-        <div><strong>{t.guideFeeTitle}</strong><p>{t.guideFeeBody}</p></div>
-      </div>
       <div className="guide-warning">
         <h3>{t.guideWarningTitle}</h3>
         <p>{t.guideWarningBody}</p>
         <code>gotcar-claim-portal.vercel.app</code>
         <p className="guide-warning-stop">{t.guideWarningStop}</p>
+        <p className="guide-safety">{t.safety}</p>
         <a href="https://support.metamask.com/configure/wallet/security-alerts/" target="_blank" rel="noreferrer">
           {t.guideWarningLink}
         </a>
