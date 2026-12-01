@@ -108,10 +108,10 @@ test("English default, Korean preference persists, keyboard dialog", async ({
   await page.goto("/");
   await expect(page.getByRole('heading', {name:'Claim your GOTCAR'})).toBeVisible();
   await expect(page.getByRole('img', {name:'GOTCAR logo'})).toBeVisible();
-  await page.getByRole('button', {name:'한국어',exact:true}).click();
+  await page.getByRole('combobox', {name:'Language / 언어'}).selectOption('ko');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang','ko');
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.getByRole('combobox', {name:'Language / 언어'}).selectOption('en');
   await expect(
     page.getByRole("heading", { name: "Claim your GOTCAR" }),
   ).toBeVisible();
@@ -137,7 +137,7 @@ test('focused claim panel precedes bilingual instructions on desktop and mobile'
   expect(guide!.y).toBeGreaterThan(portal!.y + portal!.height);
   expect(Math.abs(guide!.x - portal!.x)).toBeLessThan(2);
   await expect(page.locator('body')).not.toContainText('A small BNB network gas fee is required');
-  await page.getByRole('button', { name: '한국어', exact: true }).click();
+  await page.getByRole('combobox', {name:'Language / 언어'}).selectOption('ko');
   await expect(page.getByRole('heading', { name: 'GOTCAR 수령 안내', exact: true })).toBeVisible();
   await expect(page.locator('.guide-warning')).toContainText('토큰 승인(Approve·Permit)은 요청하지 않습니다');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -146,6 +146,29 @@ test('focused claim panel precedes bilingual instructions on desktop and mobile'
   expect(mobileGuide!.y).toBeGreaterThan(mobilePortal!.y + mobilePortal!.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+test('all five languages translate claims and persist without changing Singapore time', async ({page}) => {
+  await injectWallet(page);
+  await page.goto('/');
+  await connectWallet(page);
+  for (const [lang, claim, schedule, warning] of [
+    ['en','Claim GOTCAR','View claim schedule','MetaMask security notices'],
+    ['zh-TW','領取 GOTCAR','查看領取時間','MetaMask 安全提示'],
+    ['zh-CN','领取 GOTCAR','查看领取时间','MetaMask 安全提示'],
+    ['ko','GOTCAR 수령하기','수령 일정 확인','메타마스크 보안 안내'],
+    ['ja','GOTCARを受け取る','受取スケジュールを確認','MetaMaskのセキュリティ通知'],
+  ]) {
+    await page.getByRole('combobox', {name:'Language / 언어'}).selectOption(lang);
+    await expect(page.locator('html')).toHaveAttribute('lang',lang);
+    await expect(page.getByRole('button',{name:claim,exact:true})).toBeEnabled();
+    await expect(page.locator('.schedule summary')).toHaveText(schedule);
+    await expect(page.locator('.guide-warning h3')).toHaveText(warning);
+    await expect(page.locator('#timezone')).toHaveValue('Asia/Singapore');
+    await expect(page.locator('.dates')).toContainText(/GMT\+8/);
+    await page.reload();
+    await expect(page.getByRole('combobox',{name:'Language / 언어'})).toHaveValue(lang);
+  }
+});
+
 test("registered wallet sees reviewed on-chain allocation and blocks unknown contracts", async ({
   page,
 }) => {
@@ -179,7 +202,7 @@ test("unregistered wallet sees a localized empty state", async ({ page }) => {
   await expect(
     page.getByText("등록된 베스팅이 없습니다.", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.getByRole('combobox', {name:'Language / 언어'}).selectOption('en');
   await expect(
     page.getByText("No vesting allocation found.", { exact: true }),
   ).toBeVisible();
@@ -197,15 +220,15 @@ test("wrong network blocks claims and allows switching", async ({ page }) => {
     page.getByText("BNB Smart Chain에 연결해주세요."),
   ).not.toBeVisible();
 });
-test("mobile layout has no horizontal overflow, both languages", async ({
+test("mobile layout has no horizontal overflow, all five languages", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await injectWallet(page);
   await page.goto("/");
   await connectWallet(page);
-  for (const label of ["한국어", "EN"]) {
-    await page.getByRole("button", { name: label, exact: true }).click();
+  for (const lang of ["en", "zh-TW", "zh-CN", "ko", "ja"]) {
+    await page.getByRole('combobox', {name:'Language / 언어'}).selectOption(lang);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -225,6 +248,7 @@ test("time zone choice persists and future query displays contract-derived amoun
   await injectWallet(page);
   await page.goto("/");
   await connectWallet(page);
+  await expect(page.getByLabel("표시 시간대", {exact:true})).toHaveValue("Asia/Singapore");
   await page
     .getByLabel("표시 시간대", { exact: true })
     .selectOption("America/New_York");
@@ -244,7 +268,7 @@ test("time zone choice persists and future query displays contract-derived amoun
   ).toBeEnabled();
   await page.getByRole("button", { name: "해당 시각 수량 조회" }).click();
   await expect(page.getByRole("status")).toContainText("3000000 GOTCAR");
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.getByRole('combobox', {name:'Language / 언어'}).selectOption('en');
   await expect(page.getByLabel("Time zone", { exact: true })).toHaveValue(
     "America/New_York",
   );
@@ -262,7 +286,7 @@ test("claim prepares a free review without signing", async ({
   await page.getByRole("button", { name: "GOTCAR 수령하기" }).click();
   await expect(page.getByRole("dialog")).toContainText("수령 내용 확인");
   await expect(page.getByRole("dialog")).toContainText("3,000,000 GOTCAR");
-  await expect(page.getByRole("dialog")).toContainText("무료 · GOTCAR 부담");
+  await expect(page.getByRole("dialog")).toContainText("GOTCAR 부담 · 별도 수수료 없음");
   await page.getByRole("button", { name: "취소", exact: true }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
 });
