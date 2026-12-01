@@ -92,13 +92,28 @@ beforeEach(() => {
   mock.gasPrice.mockResolvedValue(1n);
   mock.write.mockResolvedValue(`0x${"a".repeat(64)}`);
   mock.receipt.mockImplementation(() => new Promise(() => {}));
-  mock.sponsorAvailable.mockResolvedValue(false);
+  mock.sponsorAvailable.mockResolvedValue(true);
+  mock.sign.mockResolvedValue('0xab');
+  const id = `0x${'d'.repeat(64)}`;
+  mock.sponsorRequest.mockImplementation((body) => body?.action === 'challenge' ? Promise.resolve({ id,
+    intent: { beneficiary: mock.account, contract: mock.item.contractAddress, nonce: id,
+      deadline: Math.floor(Date.now() / 1000) + 300, audience: window.location.origin } }) :
+    Promise.resolve({ state: 'signed', hash: `0x${'a'.repeat(64)}` }));
 });
 afterEach(() => {
   cleanup();
   client.clear();
 });
 describe("claim lifecycle with mocked wallet, NO asset movement", () => {
+  it('blocks claims during sponsorship outages without signing or offering a user-paid fallback', async () => {
+    mock.sponsorAvailable.mockResolvedValue(false);
+    const { result } = renderHook(() => useClaim(afterSuccess), { wrapper });
+    await act(() => result.current.prepare(mock.item as Allocation));
+    expect(result.current.stage).toBe('error');
+    expect(result.current.review).toBeUndefined();
+    expect(mock.sign).not.toHaveBeenCalled();
+    expect(mock.write).not.toHaveBeenCalled();
+  });
   it('sponsors a zero-BNB user through a free scoped signature, never a user-paid transaction', async () => {
     mock.sponsorAvailable.mockResolvedValue(true);
     const id = `0x${'b'.repeat(64)}`;
@@ -142,7 +157,8 @@ describe("claim lifecycle with mocked wallet, NO asset movement", () => {
       await result.current.submit();
       await result.current.submit();
     });
-    expect(mock.write).toHaveBeenCalledTimes(1);
+    expect(mock.sign).toHaveBeenCalledTimes(1);
+    expect(mock.write).not.toHaveBeenCalled();
     expect(result.current.stage).toBe("pending");
     expect(localStorage.getItem("gotcar-pending-claim-v1")).toContain("0xaaaa");
   });
@@ -151,11 +167,11 @@ describe("claim lifecycle with mocked wallet, NO asset movement", () => {
     async (message) => {
       const { result } = renderHook(() => useClaim(afterSuccess), { wrapper });
       await act(() => result.current.prepare(mock.item as Allocation));
-      mock.write.mockRejectedValue(new Error(message));
+      mock.sign.mockRejectedValue(new Error(message));
       await act(() => result.current.submit());
       expect(result.current.stage).toBe("error");
       expect(result.current.busy).toBe(false);
-      mock.write.mockResolvedValue(`0x${"b".repeat(64)}`);
+      mock.sign.mockResolvedValue('0xab');
       await act(() => result.current.prepare(mock.item as Allocation));
       expect(result.current.review).toBeDefined();
     },
