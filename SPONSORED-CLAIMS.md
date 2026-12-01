@@ -4,9 +4,10 @@ Sponsor address (BSC mainnet): `0x3D1380CC11D218a5e3916439b797b3C0D5B58ECe`.
 This is a public address, not signing authorization. Sponsorship stays disabled
 until all server environment variables are configured. The API reports its state
 at `/api/sponsor`. The portal only displays free claims after it reports enabled.
-When unavailable before review, the existing user-paid claim remains available
-with its BNB fee shown. A selected sponsored request NEVER silently becomes a
-user-paid transaction if the service fails.
+Claims require sponsorship. If the sponsor is unavailable, the portal asks the
+investor to retry later; it never offers a user-paid transaction. The portal's
+guide explains wallet connection, schedules, free request signing and MetaMask
+security notices in English and Korean.
 
 ## Activation by the wallet owner
 
