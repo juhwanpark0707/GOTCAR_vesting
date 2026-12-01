@@ -37,7 +37,7 @@ vi.mock('../server/store.js', () => ({
     }
   },
 }));
-import { configured, createSponsor } from '../server/sponsor';
+import { configured, configurationStatus, normalizeSigningKey, createSponsor } from '../server/sponsor';
 const beneficiary = '0xFFD3155A284e2AAd3A86D45E84A9d7e5d9e4fEC5';
 const env = { SPONSOR_ENABLED: 'true', SPONSOR_APP_ORIGIN: 'https://gotcar-claim-portal.vercel.app',
   SPONSOR_PRIVATE_KEY: `0x${'0'.repeat(64)}`, // deliberately invalid test placeholder; signer is mocked
@@ -54,6 +54,21 @@ beforeEach(() => {
   mock.broadcast.mockResolvedValue('0xhash'); mock.receipt.mockRejectedValue(new Error('not yet mined'));
 });
 async function challenge() { const service = createSponsor(env); return { service, request: await service.challenge(beneficiary, 'allocation-001', 'test-ip') }; }
+it('accepts wallet exports with or without a hex prefix and trims pasted whitespace', () => {
+  const bare = 'a'.repeat(64);
+  expect(normalizeSigningKey(` \n${bare}\r\n`)).toBe(`0x${bare}`);
+  expect(normalizeSigningKey(`0x${bare}`)).toBe(`0x${bare}`);
+  expect(normalizeSigningKey(`0X${bare}`)).toBe(`0x${bare}`);
+  expect(normalizeSigningKey(`"${bare}"`)).toBeUndefined();
+  expect(normalizeSigningKey('seed phrase is not a private key')).toBeUndefined();
+  expect(configured({ ...env, SPONSOR_PRIVATE_KEY: bare })).toBe(true);
+});
+it('reports only fixed configuration codes, never secret values or mismatched addresses', () => {
+  expect(configurationStatus({ ...env, SPONSOR_PRIVATE_KEY: 'invalid' })).toBe('signing_key_format_invalid');
+  expect(configurationStatus({ ...env, SPONSOR_REDIS_REST_URL: 'not-a-url' })).toBe('redis_configuration_invalid');
+  mock.signer = '0x1111111111111111111111111111111111111111';
+  expect(configurationStatus(env)).toBe('signer_address_mismatch');
+});
 it('fails closed with missing configuration, disabled flag or a mismatched signer address', () => {
   expect(configured({})).toBe(false);
   expect(configured({ ...env, SPONSOR_ENABLED: 'false' })).toBe(false);
