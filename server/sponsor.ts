@@ -15,22 +15,38 @@ const feeLimit = parseEther('0.0002');
 const dailyGwei = 2_000_000; // 0.002 BNB/day, conservative full gas-limit reservations
 const reserve = parseEther('0.001');
 const addressPattern = /^0x[\da-f]{40}$/i;
-export function configured(env: NodeJS.ProcessEnv) {
+export function normalizeSigningKey(value?: string): Hex | undefined {
+  const text = value?.trim() || '';
+  if (!/^(?:0x)?[\da-f]{64}$/i.test(text)) return undefined;
+  return `0x${text.replace(/^0x/i, '')}`;
+}
+// Public diagnostics are fixed codes only. Never return input values, derived
+// addresses for mismatched keys, provider errors, or any part of a secret.
+export function configurationStatus(env: NodeJS.ProcessEnv) {
+  if (env.SPONSOR_ENABLED?.trim() !== 'true') return 'disabled';
+  const origin = env.SPONSOR_APP_ORIGIN?.trim();
+  try { if (new URL(origin || '').origin !== origin) return 'origin_invalid'; }
+  catch { return 'origin_invalid'; }
+  try { if (new URL(env.SPONSOR_REDIS_REST_URL?.trim() || '').protocol !== 'https:') return 'redis_configuration_invalid'; }
+  catch { return 'redis_configuration_invalid'; }
+  if (!env.SPONSOR_REDIS_REST_TOKEN?.trim()) return 'redis_configuration_invalid';
+  const key = normalizeSigningKey(env.SPONSOR_PRIVATE_KEY);
+  if (!key) return 'signing_key_format_invalid';
   try {
-    return env.SPONSOR_ENABLED === 'true' &&
-      new URL(env.SPONSOR_APP_ORIGIN || '').origin === env.SPONSOR_APP_ORIGIN &&
-      new URL(env.SPONSOR_REDIS_REST_URL || '').protocol === 'https:' &&
-      !!env.SPONSOR_REDIS_REST_TOKEN && /^0x[\da-f]{64}$/i.test(env.SPONSOR_PRIVATE_KEY || '') &&
-      isAddressEqual(privateKeyToAccount(env.SPONSOR_PRIVATE_KEY as Hex).address, sponsorAddress);
-  } catch { return false; }
+    if (!isAddressEqual(privateKeyToAccount(key).address, sponsorAddress)) return 'signer_address_mismatch';
+  } catch { return 'signing_key_invalid'; }
+  return 'ready';
+}
+export function configured(env: NodeJS.ProcessEnv) {
+  return configurationStatus(env) === 'ready';
 }
 
 export function createSponsor(env: NodeJS.ProcessEnv) {
   if (!configured(env)) throw new Error('Sponsor unavailable');
-  const account = privateKeyToAccount(env.SPONSOR_PRIVATE_KEY as Hex);
+  const account = privateKeyToAccount(normalizeSigningKey(env.SPONSOR_PRIVATE_KEY)!);
   const client = createPublicClient({ chain: bsc, transport: http(env.SPONSOR_BSC_RPC_URL || 'https://bsc-dataseed.bnbchain.org', { timeout: 8000, retryCount: 0 }) });
-  const store = new SponsorStore(env.SPONSOR_REDIS_REST_URL!, env.SPONSOR_REDIS_REST_TOKEN!);
-  const origin = env.SPONSOR_APP_ORIGIN!;
+  const store = new SponsorStore(env.SPONSOR_REDIS_REST_URL!.trim(), env.SPONSOR_REDIS_REST_TOKEN!.trim());
+  const origin = env.SPONSOR_APP_ORIGIN!.trim();
 
   async function verifyContract(intent: ClaimIntent) {
     const item = vestingContracts.find(item => item.enabled && item.verification?.reviewed &&
