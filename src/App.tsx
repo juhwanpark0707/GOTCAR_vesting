@@ -1,3 +1,4 @@
+import ClaimProgress from "./components/ClaimProgress";
 import { useEffect, useRef, useState } from "react";
 import {
   useConnection,
@@ -55,6 +56,7 @@ export default function App() {
   const connectors = useConnectors();
   const disconnect = useDisconnect();
   const switcher = useSwitchChain();
+  const [activeClaim, setActiveClaim] = useState<string>();
   const [walletOpen, setWalletOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [input, setInput] = useState("");
@@ -431,7 +433,7 @@ export default function App() {
                         claim.busy ||
                         !verified
                       }
-                      onClick={() => void claim.prepare(item)}
+                      onClick={() => { setActiveClaim(item.contractAddress); void claim.prepare(item); }}
                     >
                       {claim.busy
                         ? t[
@@ -449,6 +451,11 @@ export default function App() {
                             : t.lockState
                           : t.claim}
                     </button>
+                    {(activeClaim === item.contractAddress || claim.pendingContract === item.contractAddress) && (
+                      <ClaimProgress lang={lang} stage={claim.stage} review={!!claim.review} hash={claim.hash}
+                        received={claim.received !== undefined ? amount(claim.received) : undefined}
+                        error={claim.error ? localError(claim.error, t) : undefined} />
+                    )}
                     <Schedule
                       key={`${item.id}-${zone}`}
                       item={item}
@@ -472,7 +479,7 @@ export default function App() {
                   </article>
                 );
               })}
-              <div aria-live="polite">
+              {!activeClaim && !claim.pendingContract && <div aria-live="polite">
                 {!!claim.error && (
                   <div className="notice warning" role="alert">
                     {localError(claim.error, t)}
@@ -498,7 +505,7 @@ export default function App() {
                     {t.view}: {short(claim.hash)}
                   </a>
                 )}
-              </div>
+              </div>}
               <button
                 className="advanced-toggle"
                 aria-expanded={advanced}

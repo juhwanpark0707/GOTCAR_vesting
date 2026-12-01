@@ -245,6 +245,7 @@ export function useClaim(onSuccess: () => void) {
   }
   return {
     stage,
+    pendingContract: pending?.contract,
     busy: busy || !!review,
     review,
     hash,
