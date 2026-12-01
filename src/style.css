@@ -65,14 +65,14 @@ small {
 }
 .page {
   min-height: 100dvh;
-  max-width: 1120px;
+  max-width: 1240px;
   padding: 0 32px;
   margin: auto;
   display: flex;
   flex-direction: column;
 }
 .topbar {
-  height: 100px;
+  height: 88px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -122,12 +122,48 @@ small {
   font-weight: 700;
 }
 main {
-  width: min(100%, 680px);
-  margin: 52px auto 42px;
+  width: 100%;
+  margin: 40px auto 32px;
   flex: 1;
 }
+.claim-layout { display: grid; grid-template-columns: minmax(0, 680px) minmax(300px, 1fr); gap: 32px; align-items: start; }
+.claim-column { min-width: 0; }
+.claim-guide { margin-top: 50px; padding: 20px; border: 1px solid #35413c; border-radius: 20px; background: #171d1b; }
+.guide-heading { margin-bottom: 16px; }
+.guide-eyebrow { display: block; color: #82aaa1; font-size: 10px; letter-spacing: .12em; font-weight: 700; margin-bottom: 7px; }
+.guide-heading h2 { font-size: 20px; font-weight: 600; letter-spacing: -.025em; }
+.guide-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }
+.guide-steps li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 15px; align-items: center; }
+.guide-steps h3 { font-size: 14px; font-weight: 600; line-height: 1.4; margin-bottom: 5px; }
+.guide-steps p { color: #a6b5b0; font-size: 12px; line-height: 1.55; }
+.guide-art { position: relative; height: 60px; display: grid; place-items: center; color: #83d4c5; }
+.guide-step-number { position: absolute; z-index: 1; top: 0; left: 0; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; font-size: 10px; background: #354b44; color: #d5eee4; border: 3px solid #171d1b; box-sizing: content-box; }
+.guide-mini-card { width: 54px; height: 56px; padding: 7px 8px; border: 1px solid #426155; border-radius: 9px; background: #24362e; box-shadow: 4px 5px 0 #101713; transform: rotate(-5deg); }
+.guide-mini-line { display: block; margin-top: 5px; height: 3px; width: 30px; border-radius: 2px; background: #547468; }
+.guide-mini-line.short { width: 19px; margin-top: 4px; opacity: .7; }
+.guide-art-balance .guide-mini-card { transform: rotate(4deg); color: #d1bd78; border-color: #685f3f; background: #302d21; }
+.guide-art-balance .guide-mini-line { background: #7f744c; }
+.guide-art-sign .guide-mini-card { transform: rotate(-3deg); color: #a2ccda; background: #213039; border-color: #405e6b; }
+.guide-mini-check { position: absolute; bottom: 1px; right: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #87ceb6; color: #142c23; border: 3px solid #171d1b; }
+.guide-mini-network { position: absolute; width: 10px; height: 10px; bottom: 3px; right: 0; background: #e7bf57; border: 3px solid #171d1b; box-sizing: content-box; transform: rotate(45deg); border-radius: 3px; }
+.guide-fee { display: flex; gap: 10px; align-items: center; padding: 12px 0; margin-top: 16px; border-top: 1px solid #303e36; color: #9bd5bf; }
+.guide-fee > svg { flex-shrink: 0; }
+.guide-fee strong { display: block; font-size: 12px; line-height: 1.5; font-weight: 600; }
+.guide-fee p { font-size: 11px; color: #93afa3; margin-top: 3px; line-height: 1.5; }
+.guide-warning { padding: 14px; border-radius: 10px; background: #27271e; border: 1px solid #47432d; }
+.guide-warning h3 { display: flex; gap: 7px; align-items: center; color: #dec98e; font-size: 12px; font-weight: 600; margin-bottom: 7px; }
+.guide-warning p { color: #bbb8a5; font-size: 12px; line-height: 1.55; }
+.guide-warning code { display: block; font-family: monospace; font-size: 11px; color: #dfddcf; overflow-wrap: anywhere; margin: 7px 0; }
+.guide-warning-stop { margin-top: 7px; }
+.guide-steps p, .guide-warning p { word-break: keep-all; overflow-wrap: break-word; }
+.guide-warning a { display: inline-flex; gap: 4px; align-items: center; color: #d4c38e; font-size: 10px; margin-top: 9px; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1000px) {
+  main { max-width: 680px; }
+  .claim-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .claim-guide { margin-top: 0; }
+}
 .heading {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
   text-align: center;
 }
 .network {

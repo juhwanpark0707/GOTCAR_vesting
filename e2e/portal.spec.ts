@@ -17,7 +17,7 @@ const vestedSelector = encodeFunctionData({
 test.beforeEach(async ({ page }) => {
   if (process.env.RUN_LIVE_UI === "1") return;
   await page.route('**/api/sponsor', route => route.fulfill({ json: {
-    enabled: false, sponsorAddress: '0x3D1380CC11D218a5e3916439b797b3C0D5B58ECe',
+    enabled: true, sponsorAddress: '0x3D1380CC11D218a5e3916439b797b3C0D5B58ECe',
   } }));
   await page.route("https://bsc-dataseed.bnbchain.org/**", async (route) => {
     const body = route.request().postDataJSON();
@@ -125,6 +125,26 @@ test("English default, Korean preference persists, keyboard dialog", async ({
   await expect(page.getByRole("dialog")).not.toBeVisible();
   expect(errors).toEqual([]);
 });
+test('illustrated guide sits beside the claim UI, localizes, and stacks on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'How to claim GOTCAR', exact: true })).toBeVisible();
+  await expect(page.locator('.guide-steps li')).toHaveCount(3);
+  await expect(page.locator('.guide-warning')).toContainText('unsafe or deceptive');
+  await expect(page.locator('.guide-fee')).toContainText('No BNB needed');
+  const portal = await page.locator('.portal').boundingBox();
+  const guide = await page.locator('.claim-guide').boundingBox();
+  expect(guide!.x).toBeGreaterThan(portal!.x + portal!.width);
+  await expect(page.locator('body')).not.toContainText('A small BNB network gas fee is required');
+  await page.getByRole('button', { name: '한국어', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'GOTCAR 수령 안내', exact: true })).toBeVisible();
+  await expect(page.locator('.guide-warning')).toContainText('중단하고 GOTCAR 담당자');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobilePortal = await page.locator('.portal').boundingBox();
+  const mobileGuide = await page.locator('.claim-guide').boundingBox();
+  expect(mobileGuide!.y).toBeGreaterThan(mobilePortal!.y + mobilePortal!.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
 test("registered wallet sees reviewed on-chain allocation and blocks unknown contracts", async ({
   page,
 }) => {
@@ -229,7 +249,7 @@ test("time zone choice persists and future query displays contract-derived amoun
   );
 });
 
-test("claim prepares a review with gas estimate without signing", async ({
+test("claim prepares a free review without signing", async ({
   page,
 }) => {
   await injectWallet(page);
@@ -241,7 +261,7 @@ test("claim prepares a review with gas estimate without signing", async ({
   await page.getByRole("button", { name: "GOTCAR 수령하기" }).click();
   await expect(page.getByRole("dialog")).toContainText("수령 내용 확인");
   await expect(page.getByRole("dialog")).toContainText("3,000,000 GOTCAR");
-  await expect(page.getByRole("dialog")).toContainText("예상 네트워크 수수료");
+  await expect(page.getByRole("dialog")).toContainText("무료 · GOTCAR 부담");
   await page.getByRole("button", { name: "취소", exact: true }).click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
 });
