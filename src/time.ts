@@ -1,3 +1,4 @@
+import { locales, type Language } from "./i18n";
 export const timeZones = [
   "Asia/Seoul",
   "UTC",
@@ -47,8 +48,8 @@ export function wallTimeToUnix(input: string, zone: string): bigint {
     throw new Error(matches.length ? "ambiguous-time" : "nonexistent-time");
   return BigInt(Math.floor(matches[0] / 1000));
 }
-export function formatTime(timestamp: bigint, zone: string, lang: "ko" | "en") {
-  return new Intl.DateTimeFormat(lang === "ko" ? "ko-KR" : "en-GB", {
+export function formatTime(timestamp: bigint, zone: string, lang: Language) {
+  return new Intl.DateTimeFormat(locales[lang], {
     timeZone: zone,
     year: "numeric",
     month: "short",

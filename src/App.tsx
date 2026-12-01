@@ -8,7 +8,7 @@ import {
 } from "wagmi";
 import { useQueries } from "@tanstack/react-query";
 import { formatUnits, isAddress, isAddressEqual } from "viem";
-import { messages, localError, type Language } from "./i18n";
+import { messages, localError, languageOptions, locales, type Language } from "./i18n";
 import { explorer } from "./config/network";
 import { tokenAddress, support, website } from "./config/token";
 import { vestingContracts } from "./config/vestingContracts";
@@ -23,9 +23,10 @@ import { formatTime, timeZones } from "./time";
 
 const short = (value: string) => `${value.slice(0, 6)}…${value.slice(-6)}`;
 export default function App() {
-  const [lang, setLang] = useState<Language>(() =>
-    localStorage.getItem("gotcar-language-v2") === "ko" ? "ko" : "en",
-  );
+  const [lang, setLang] = useState<Language>(() => {
+    const saved = localStorage.getItem("gotcar-language-v2");
+    return languageOptions.find(option => option.value === saved)?.value ?? "en";
+  });
   const t = messages[lang];
   const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [zone, setZone] = useState(() => {
@@ -36,7 +37,7 @@ export default function App() {
         return saved;
       }
     } catch {}
-    return deviceZone;
+    return "Asia/Singapore";
   });
   const zoneLabels: Record<string, string> = {
     "Asia/Seoul": t.seoul,
@@ -87,7 +88,7 @@ export default function App() {
   const decimals = snapshots[0]?.decimals ?? 18;
   const amount = (value: bigint, d = decimals) => {
     const [whole, fraction] = formatUnits(value, d).split(".");
-    return `${BigInt(whole).toLocaleString(lang === "ko" ? "ko-KR" : "en-US")}${fraction ? `.${fraction}` : ""}`;
+    return `${BigInt(whole).toLocaleString(locales[lang])}${fraction ? `.${fraction}` : ""}`;
   };
   const total = (key: "total" | "claimable" | "released" | "locked") =>
     allReady
@@ -167,14 +168,10 @@ export default function App() {
             GOTCAR<span className="brand-caption">Claim Portal</span>
           </span>
         </a>
-        <div className="language" role="group" aria-label="Language / 언어">
-          <button aria-pressed={lang === "ko"} onClick={() => setLang("ko")}>
-            한국어
-          </button>
-          <span>/</span>
-          <button aria-pressed={lang === "en"} onClick={() => setLang("en")}>
-            EN
-          </button>
+        <div className="language select-wrap">
+          <select aria-label="Language / 언어" value={lang} onChange={event => setLang(event.target.value as Language)}>
+            {languageOptions.map(option => <option key={option.value} value={option.value} lang={option.value}>{option.label}</option>)}
+          </select>
         </div>
       </header>
       <main>

@@ -876,3 +876,6 @@ dialog::backdrop {
   .guide-warning { margin-top: 18px; }
   .timezone-row { flex-wrap: wrap; }
 }
+
+.language select { width: 140px; font-size: 13px; background: transparent; }
+.language select option { background: #18211d; }
