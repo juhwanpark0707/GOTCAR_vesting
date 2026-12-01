@@ -26,6 +26,7 @@ import { findAllocations, requireReviewed } from "./contracts/policy";
 import { readVesting } from "./contracts/adapters/ozV5";
 import { useClaim } from "./hooks/useClaim";
 import Schedule from "./components/Schedule";
+import ClaimGuide from './components/ClaimGuide';
 import WalletQr from "./components/WalletQr";
 import { closePairing } from "./walletConnect";
 import { formatTime, timeZones } from "./time";
@@ -195,6 +196,8 @@ export default function App() {
           <h1>{t.title}</h1>
           <p>{t.subtitle}</p>
         </div>
+        <div className="claim-layout">
+        <div className="claim-column">
         <div className="timezone-row">
           <label htmlFor="timezone">{t.timezone}</label>
           <div className="select-wrap">
@@ -566,7 +569,10 @@ export default function App() {
             {t.setup} · {t.setupDetail}
           </p>
         )}
-        <p className="gas-note">{claim.sponsored ? t.sponsoredGas : t.gas}</p>
+        <p className="gas-note">{t.sponsoredGas}</p>
+        </div>
+        <ClaimGuide t={t} />
+        </div>
       </main>
       <footer>
         <span>© {new Date().getFullYear()} GOTCAR</span>
@@ -619,10 +625,10 @@ export default function App() {
               <dt>{t.contract}</dt>
               <dd>{claim.review.item.contractAddress}</dd>
               <dt>{t.estimatedGas}</dt>
-              <dd>{claim.review.sponsored ? t.sponsoredFee : `≈ ${claim.review.fee} BNB`}</dd>
+              <dd>{t.sponsoredFee}</dd>
             </dl>
             <button className="primary" onClick={() => void claim.submit()}>
-              {claim.review.sponsored ? t.sponsoredConfirm : t.confirm}
+              {t.sponsoredConfirm}
             </button>
             <button className="text-button" onClick={closeModal}>
               {t.cancel}
