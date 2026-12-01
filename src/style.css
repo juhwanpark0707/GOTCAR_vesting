@@ -155,6 +155,7 @@ main {
 .guide-warning p { color: #bbb8a5; font-size: 12px; line-height: 1.55; }
 .guide-warning code { display: block; font-family: monospace; font-size: 11px; color: #dfddcf; overflow-wrap: anywhere; margin: 7px 0; }
 .guide-warning-stop { margin-top: 7px; }
+.guide-steps p, .guide-warning p { word-break: keep-all; overflow-wrap: break-word; }
 .guide-warning a { display: inline-flex; gap: 4px; align-items: center; color: #d4c38e; font-size: 10px; margin-top: 9px; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 1000px) {
   main { max-width: 680px; }
