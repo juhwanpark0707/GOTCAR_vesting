@@ -879,3 +879,16 @@ dialog::backdrop {
 
 .language select { width: 140px; font-size: 13px; background: transparent; }
 .language select option { background: #18211d; }
+
+.claim-progress { margin-top: 18px; padding: 19px 0 4px; border-top: 1px solid var(--line); }
+.claim-progress-label { font-size: 11px; color: var(--muted); margin-bottom: 14px; }
+.claim-progress-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 0 0 20px; padding: 0; }
+.claim-progress-steps li { border-top: 3px solid #34413b; padding-top: 8px; font-size: 11px; color: #87978f; overflow-wrap: anywhere; }
+.claim-progress-steps li span { display: block; font-size: 10px; margin-bottom: 2px; }
+.claim-progress-steps .done { border-color: #468f83; color: #b4cfc5; }
+.claim-progress-steps .current { border-color: var(--accent); color: #ebf8f2; }
+.claim-progress h3 { font-size: 15px; font-weight: 600; margin-bottom: 7px; }
+.claim-progress p { font-size: 13px; line-height: 1.75; color: #a7b6b0; overflow-wrap: anywhere; }
+.claim-progress .claim-slow { margin-top: 12px; color: #d4dcd7; }
+.claim-progress.has-error h3 { color: #e4c78c; }
+.claim-progress .claim-received { display: block; font-size: 22px; margin-top: 12px; color: #76dfc8; overflow-wrap: anywhere; }
