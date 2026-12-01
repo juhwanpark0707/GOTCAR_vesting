@@ -3,12 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useConnection, useWalletClient } from "wagmi";
 import {
   erc20Abi,
-  formatEther,
   isAddressEqual,
   parseEventLogs,
   type Hash,
 } from "viem";
-import { bsc } from "viem/chains";
 import { config, publicClient } from "../config/network";
 import { tokenAddress } from "../config/token";
 import { vestingContracts, type Allocation } from "../config/vestingContracts";
@@ -20,9 +18,8 @@ import { sponsorAddress, type ClaimIntent } from '../config/sponsor';
 type Review = {
   item: Allocation;
   snapshot: VestingSnapshot;
-  fee: string;
   account: `0x${string}`;
-  sponsored?: boolean;
+  sponsored: true;
 };
 type Pending = {
   hash?: Hash;
@@ -160,25 +157,21 @@ export function useClaim(onSuccess: () => void) {
       const snapshot = await readVesting(item, address);
       if (snapshot.claimable === 0n) throw new Error("No tokens");
       const sponsored = await sponsorAvailable();
+      if (!sponsored) throw new Error('Sponsor unavailable');
       const params = {
         address: item.contractAddress,
         abi: ozV5Abi,
         functionName: "release" as const,
         args: [tokenAddress] as const,
-        account: sponsored ? sponsorAddress : address,
+        account: sponsorAddress,
       };
       await publicClient.simulateContract(params);
-      const [gas, gasPrice] = await Promise.all([
-        publicClient.estimateContractGas(params),
-        publicClient.getGasPrice(),
-      ]);
       await checkSession(address);
       setReview({
         item,
         snapshot,
         account: address,
-        sponsored,
-        fee: formatEther((gas * gasPrice * 120n) / 100n),
+        sponsored: true,
       });
       setStage("idle");
     } catch (e) {
@@ -236,31 +229,7 @@ export function useClaim(onSuccess: () => void) {
         } catch { /* retain pending ID until server can determine the outcome */ }
         return;
       }
-      const { request } = await publicClient.simulateContract({
-        address: selected.item.contractAddress,
-        abi: ozV5Abi,
-        functionName: "release",
-        args: [tokenAddress],
-        account: selected.account,
-      });
-      await checkSession(selected.account);
-      setStage("signature");
-      const txHash = await wallet.writeContract({ ...request, chain: bsc });
-      submitted = true;
-      const next: Pending = {
-        hash: txHash,
-        account: selected.account,
-        contract: selected.item.contractAddress,
-        token: tokenAddress,
-      };
-      setHash(txHash);
-      setStage("pending");
-      setPending(next);
-      try {
-        localStorage.setItem(pendingKey, JSON.stringify(next));
-      } catch {
-        /* retain in-memory pending lock */
-      }
+      throw new Error('Sponsor unavailable');
     } catch (e) {
       if (!submitted) {
         setError(e);
