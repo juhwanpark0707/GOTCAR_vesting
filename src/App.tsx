@@ -8,16 +8,6 @@ import {
 } from "wagmi";
 import { useQueries } from "@tanstack/react-query";
 import { formatUnits, isAddress, isAddressEqual } from "viem";
-import {
-  IconWallet,
-  IconShieldCheck,
-  IconX,
-  IconRefresh,
-  IconChevronDown,
-  IconLogout,
-  IconCopy,
-  IconCheck,
-} from "@tabler/icons-react";
 import { messages, localError, type Language } from "./i18n";
 import { explorer } from "./config/network";
 import { tokenAddress, support, website } from "./config/token";
@@ -190,7 +180,6 @@ export default function App() {
       <main>
         <div className="heading">
           <span className="network">
-            <span className="network-dot" />
             BNB Smart Chain
           </span>
           <h1>{t.title}</h1>
@@ -216,13 +205,11 @@ export default function App() {
                 </option>
               ))}
             </select>
-            <IconChevronDown size={15} />
           </div>
         </div>
         <section className="portal" aria-label={t.title}>
           <div className="wallet-row">
             <div className="wallet-label">
-              <IconWallet size={21} />
               <span>{isConnected ? t.wallet : t.connect}</span>
             </div>
             {isConnected && address ? (
@@ -238,10 +225,10 @@ export default function App() {
                       setCopied(false);
                     }
                   }}
-                  aria-label={address}
+                  aria-label={`${t.copy}: ${address}`}
                 >
                   {short(address)}
-                  {copied ? <IconCheck size={16} /> : <IconCopy size={15} />}
+                  <span className="control-label">{copied ? t.copied : t.copy}</span>
                 </button>
                 <button
                   className="icon-button"
@@ -250,7 +237,7 @@ export default function App() {
                   disabled={claim.busy}
                   onClick={() => disconnect.mutate()}
                 >
-                  <IconLogout size={18} />
+                  {t.disconnect}
                 </button>
               </div>
             ) : (
@@ -272,13 +259,9 @@ export default function App() {
           )}
           {!isConnected ? (
             <div className="welcome">
-              <div className="wallet-symbol">
-                <IconWallet size={30} stroke={1.4} />
-              </div>
               <h2>{t.welcome}</h2>
               <p>{t.welcomeDetail}</p>
               <button className="primary" onClick={() => setWalletOpen(true)}>
-                <IconWallet size={19} />
                 {t.connect}
               </button>
             </div>
@@ -337,7 +320,7 @@ export default function App() {
                   }
                   onClick={() => queries.forEach((q) => void q.refetch())}
                 >
-                  <IconRefresh size={18} />
+                  {t.refresh}
                 </button>
               </div>
               {allocations.length === 0 && (
@@ -500,7 +483,6 @@ export default function App() {
                 )}
                 {claim.stage === "success" && (
                   <div className="notice success">
-                    <IconCheck size={20} />
                     <div>
                       {t.success}
                       {claim.received !== undefined && (
@@ -526,10 +508,6 @@ export default function App() {
                 onClick={() => setAdvanced(!advanced)}
               >
                 {t.advanced}
-                <IconChevronDown
-                  size={16}
-                  style={{ transform: advanced ? "rotate(180deg)" : undefined }}
-                />
               </button>
               {advanced && (
                 <form
@@ -560,7 +538,6 @@ export default function App() {
             </>
           )}
           <div className="security">
-            <IconShieldCheck size={20} />
             <p>{t.safety}</p>
           </div>
         </section>
@@ -607,7 +584,7 @@ export default function App() {
             onClick={closeModal}
             aria-label={t.close}
           >
-            <IconX size={20} />
+            {t.close}
           </button>
         </div>
         {claim.review ? (
@@ -644,7 +621,6 @@ export default function App() {
                 disabled={connect.isPending}
                 onClick={() => connect.mutate({ connector })}
               >
-                <IconWallet size={23} />
                 <span>
                   {connector.id === "injected"
                     ? "MetaMask / Browser wallet"
