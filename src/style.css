@@ -1,14 +1,14 @@
 @import "tailwindcss";
 :root {
-  font-family: Arial, "Malgun Gothic", sans-serif;
+  font-family: "Segoe UI", Arial, "Malgun Gothic", sans-serif;
   color: #ededed;
-  background: #111414;
+  background: #101615;
   font-synthesis: none;
   font-size: 16px;
   color-scheme: dark;
   --muted: #a4adac;
   --line: #343b3a;
-  --accent: #05b6c8;
+  --accent: #20d5c9;
 }
 * {
   box-sizing: border-box;
@@ -123,38 +123,32 @@ small {
 }
 main {
   width: 100%;
-  margin: 40px auto 32px;
+  margin: 44px auto 40px;
   flex: 1;
 }
-.claim-layout { display: grid; grid-template-columns: minmax(0, 680px) minmax(300px, 1fr); gap: 32px; align-items: start; }
+.claim-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; max-width: 620px; margin: auto; }
 .claim-column { min-width: 0; }
-.claim-guide { margin-top: 50px; padding: 24px; border: 1px solid #35413c; border-radius: 8px; background: #191e1c; }
-.guide-heading { margin-bottom: 10px; }
-.guide-eyebrow { display: block; color: #98a39e; font-size: 10px; letter-spacing: .08em; font-weight: 600; margin-bottom: 8px; }
-.guide-heading h2 { font-size: 20px; font-weight: 600; letter-spacing: -.025em; }
-.guide-steps { list-style: none; padding: 0; margin: 0; }
-.guide-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: start; padding: 17px 0; border-bottom: 1px solid #2e3732; }
-.guide-steps li:last-child { border-bottom: 0; }
-.guide-steps h3 { font-size: 14px; font-weight: 600; line-height: 1.4; margin-bottom: 5px; }
-.guide-steps p { color: #a6b5b0; font-size: 12px; line-height: 1.55; }
-.guide-step-number { font: 12px/1.7 monospace; color: #8c9992; padding-top: 1px; }
-.guide-fee { padding: 17px 0; border-top: 1px solid #343e37; color: #d5ded8; }
+.claim-guide { min-width: 0; }
+.guide-heading { margin-bottom: 18px; }
+.guide-eyebrow { display: none; }
+.guide-heading h2 { font-size: 13px; font-weight: 500; color: var(--muted); }
+.guide-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.guide-steps li { min-width: 0; }
+.guide-steps h3 { font-size: 14px; font-weight: 600; line-height: 1.5; margin: 12px 0 7px; }
+.guide-steps p { color: #a7b6b0; font-size: 12px; line-height: 1.7; }
+.guide-step-number { font: 12px/1.7 monospace; color: #a7b6b0; }
+.guide-fee { padding: 0 0 3px; color: #e1e9e5; text-align: center; }
 .guide-fee strong { display: block; font-size: 12px; line-height: 1.5; font-weight: 600; }
-.guide-fee p { font-size: 12px; color: #a4b0a9; margin-top: 4px; line-height: 1.5; }
-.guide-warning { padding: 17px 0 0; border-top: 1px solid #343e37; }
-.guide-warning h3 { color: #d5ded8; font-size: 13px; font-weight: 600; margin-bottom: 9px; }
-.guide-warning p { color: #aab5ae; font-size: 12px; line-height: 1.7; }
-.guide-warning code { display: block; font-family: monospace; font-size: 11px; color: #dfddcf; overflow-wrap: anywhere; margin: 7px 0; }
-.guide-warning-stop { margin-top: 7px; }
+.guide-fee p { font-size: 12px; color: #a7b6b0; margin-top: 4px; line-height: 1.7; }
+.guide-warning { padding: 22px 0 0; margin-top: 26px; border-top: 1px solid var(--line); }
+.guide-warning h3 { color: #e1e9e5; font-size: 13px; font-weight: 500; margin-bottom: 10px; }
+.guide-warning p { color: #a7b6b0; font-size: 12px; line-height: 1.8; }
+.guide-warning code { display: block; font-family: monospace; font-size: 11px; color: #a7b6b0; overflow-wrap: anywhere; margin: 8px 0; }
+.guide-warning-stop, .guide-safety { margin-top: 8px; }
 .guide-steps p, .guide-warning p { word-break: keep-all; overflow-wrap: break-word; }
-.guide-warning a { display: inline-block; color: #adbab2; font-size: 11px; margin-top: 10px; text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 1000px) {
-  main { max-width: 680px; }
-  .claim-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .claim-guide { margin-top: 0; }
-}
+.guide-warning a { display: inline-block; color: #a7b6b0; font-size: 11px; margin-top: 10px; text-decoration: underline; text-underline-offset: 3px; }
 .heading {
-  margin-bottom: 24px;
+  margin-bottom: 30px;
   text-align: center;
 }
 .network {
@@ -171,8 +165,8 @@ main {
   background: #e7bf57;
 }
 h1 {
-  font-size: 32px;
-  font-weight: 650;
+  font-size: 44px;
+  font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 1.3;
   margin: 16px 0 11px;
@@ -183,10 +177,10 @@ h1 {
   line-height: 1.7;
 }
 .portal {
-  background: #1d2221;
-  border: 1px solid #3b4341;
-  border-radius: 8px;
-  padding: 28px;
+  background: #18211d;
+  border: 1px solid #34413b;
+  border-radius: 6px;
+  padding: 26px 30px;
 }
 .wallet-row {
   display: flex;
@@ -248,8 +242,8 @@ h1 {
   line-height: 1.7;
 }
 .welcome {
-  text-align: center;
-  padding: 36px 12px 30px;
+  text-align: left;
+  padding: 26px 0 23px;
 }
 .wallet-symbol {
   display: grid;
@@ -263,8 +257,8 @@ h1 {
   margin: 0 auto 23px;
 }
 .welcome h2 {
-  font-size: 19px;
-  font-weight: 500;
+  font-size: 20px;
+  font-weight: 600;
   letter-spacing: -0.035em;
 }
 .welcome p {
@@ -277,8 +271,8 @@ h1 {
   background: var(--accent);
   color: #071b1c;
   border: 1px solid transparent;
-  border-radius: 10px;
-  min-height: 50px;
+  border-radius: 4px;
+  min-height: 54px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -290,7 +284,7 @@ h1 {
   transition: background 0.15s;
 }
 .primary:hover {
-  background: #24c6d4;
+  background: #41e2d7;
 }
 .primary:disabled {
   color: #82908d;
@@ -298,8 +292,8 @@ h1 {
   border-color: #3d4844;
 }
 .welcome .primary {
-  max-width: 340px;
-  margin: auto;
+  max-width: none;
+  margin: 0;
 }
 .security {
   display: flex;
@@ -717,10 +711,10 @@ dialog::backdrop {
   }
   .portal {
     padding: 20px;
-    border-radius: 16px;
+    border-radius: 6px;
   }
   .welcome {
-    padding: 30px 0 26px;
+    padding: 24px 0 22px;
   }
   .welcome h2 {
     font-size: 17px;
@@ -871,4 +865,14 @@ dialog::backdrop {
 }
 .wallet-qr p {
   margin-bottom: 14px;
+}
+
+@media (max-width: 600px) {
+  .claim-layout { gap: 28px; }
+  .guide-steps { grid-template-columns: 1fr; gap: 0; }
+  .guide-steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 15px 0; border-bottom: 1px solid var(--line); }
+  .guide-steps li:last-child { border-bottom: 0; }
+  .guide-steps h3 { margin: 0 0 5px; }
+  .guide-warning { margin-top: 18px; }
+  .timezone-row { flex-wrap: wrap; }
 }
