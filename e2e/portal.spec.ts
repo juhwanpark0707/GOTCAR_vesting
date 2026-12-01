@@ -125,7 +125,7 @@ test("English default, Korean preference persists, keyboard dialog", async ({
   await expect(page.getByRole("dialog")).not.toBeVisible();
   expect(errors).toEqual([]);
 });
-test('illustrated guide sits beside the claim UI, localizes, and stacks on mobile', async ({ page }) => {
+test('focused claim panel precedes bilingual instructions on desktop and mobile', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 1000 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'How to claim GOTCAR', exact: true })).toBeVisible();
@@ -134,7 +134,8 @@ test('illustrated guide sits beside the claim UI, localizes, and stacks on mobil
   await expect(page.locator('.guide-fee')).toContainText('No BNB needed');
   const portal = await page.locator('.portal').boundingBox();
   const guide = await page.locator('.claim-guide').boundingBox();
-  expect(guide!.x).toBeGreaterThan(portal!.x + portal!.width);
+  expect(guide!.y).toBeGreaterThan(portal!.y + portal!.height);
+  expect(Math.abs(guide!.x - portal!.x)).toBeLessThan(2);
   await expect(page.locator('body')).not.toContainText('A small BNB network gas fee is required');
   await page.getByRole('button', { name: '한국어', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'GOTCAR 수령 안내', exact: true })).toBeVisible();
