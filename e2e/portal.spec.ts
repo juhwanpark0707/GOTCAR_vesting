@@ -130,7 +130,7 @@ test('illustrated guide sits beside the claim UI, localizes, and stacks on mobil
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'How to claim GOTCAR', exact: true })).toBeVisible();
   await expect(page.locator('.guide-steps li')).toHaveCount(3);
-  await expect(page.locator('.guide-warning')).toContainText('unsafe or deceptive');
+  await expect(page.locator('.guide-warning')).toContainText('does not request token spending approvals (Approve/Permit)');
   await expect(page.locator('.guide-fee')).toContainText('No BNB needed');
   const portal = await page.locator('.portal').boundingBox();
   const guide = await page.locator('.claim-guide').boundingBox();
@@ -138,7 +138,7 @@ test('illustrated guide sits beside the claim UI, localizes, and stacks on mobil
   await expect(page.locator('body')).not.toContainText('A small BNB network gas fee is required');
   await page.getByRole('button', { name: '한국어', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'GOTCAR 수령 안내', exact: true })).toBeVisible();
-  await expect(page.locator('.guide-warning')).toContainText('중단하고 GOTCAR 담당자');
+  await expect(page.locator('.guide-warning')).toContainText('토큰 승인(Approve·Permit)은 요청하지 않습니다');
   await page.setViewportSize({ width: 390, height: 844 });
   const mobilePortal = await page.locator('.portal').boundingBox();
   const mobileGuide = await page.locator('.claim-guide').boundingBox();
