@@ -144,3 +144,5 @@ Remove-Item Env:\RUN_LIVE
 ```
 
 언어는 English, 繁體中文, 简体中文, 한국어, 日本語를 지원합니다. 첫 방문 기본값은 영어와 싱가포르(Asia/Singapore, UTC+8)이며, 사용자가 선택한 언어와 시간대는 저장됩니다.
+
+관리자 지급 기능: `/admin` (관리자 지갑 미설정 시 비활성). 설정·지갑 승인·복구 절차는 [ADMIN-GUIDE.md](ADMIN-GUIDE.md)를 참고하세요. 테스트 전 `npm ci --prefix contract-tests --ignore-scripts`를 실행합니다.
