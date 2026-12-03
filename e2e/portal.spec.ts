@@ -378,4 +378,15 @@ test('authenticated administrator previews schedules without signing or moving t
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:'artifacts/admin-mobile.png',fullPage:true});
+ await page.evaluate(({administrator})=>{
+  const rows=[{recipient:'0x1111111111111111111111111111111111111111',amount:'1000',name:'',note:''}];
+  const schedule={mode:'lock',zone:'Asia/Singapore',start:'2090-01-01T09:00:00',unlock:'2090-01-01T09:00:00',end:'2091-01-01T09:00:00'};
+  const jobs=[{id:'0x'+'a'.repeat(64),state:'unknown',rows,entries:[{beneficiary:rows[0].recipient,amount:'1000000000000000000000',start:'3786944400',duration:'0',cliff:'0',mode:0}]}];
+  localStorage.setItem('gotcar:admin:draft:v1:'+administrator.toLowerCase(),JSON.stringify({rows,schedule,jobs}));
+ },{administrator});
+ await page.reload();
+ await expect(page.getByText(/전송 상태 미확인 · 거래 번호로 복구 필요/)).toBeVisible();
+ await page.getByLabel('저장된 수령 주소·수량·일정과 지갑 거래 내역을 확인했습니다.',{exact:true}).check();
+ await expect(page.getByRole('button',{name:'남은 처리 이어가기',exact:true})).toBeDisabled();
+
 });
