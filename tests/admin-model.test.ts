@@ -1,0 +1,11 @@
+import {describe,it,expect} from 'vitest';
+import {makeEntries,vestedAt,parseCsv,addMonths} from '../src/admin/model';
+const recipient='0x1111111111111111111111111111111111111111';
+const rows=[{recipient,amount:'100',name:'',note:''}];
+const common={zone:'UTC',start:'2030-01-01T00:00:00',unlock:'2030-02-01T00:00:00',end:'2031-01-01T00:00:00'};
+it('releases a lockup at exactly the selected second, with no extra second',()=>{const {entries:[e]}=makeEntries(rows,{...common,mode:'lock'},0n);expect(vestedAt(e,e.start-1n)).toBe(0n);expect(vestedAt(e,e.start)).toBe(e.amount)});
+it('starts linear vesting after the lockup without accrued catch-up',()=>{const {entries:[e]}=makeEntries(rows,{...common,mode:'after-lock'},0n);expect(e.cliff).toBe(0n);expect(vestedAt(e,e.start)).toBe(0n);expect(vestedAt(e,e.start+e.duration)).toBe(e.amount)});
+it('shows accrued catch-up only for the explicitly selected cliff mode',()=>{const {entries:[e]}=makeEntries(rows,{...common,mode:'cliff'},0n);expect(vestedAt(e,e.start+e.cliff-1n)).toBe(0n);expect(vestedAt(e,e.start+e.cliff)).toBeGreaterThan(0n)});
+it('converts Singapore wall time to UTC and applies individual schedules',()=>{const result=makeEntries([{...rows[0],schedule:{...common,mode:'linear',zone:'Asia/Singapore'}}],{...common,mode:'lock',zone:'Asia/Singapore'},0n);expect(result.entries[0].start).toBe(BigInt(Date.parse('2029-12-31T16:00:00Z')/1000));expect(result.entries[0].mode).toBe(1)});
+it('rejects duplicate wallets, invalid amounts and reversed dates',()=>{expect(()=>makeEntries([...rows,...rows],{...common,mode:'lock'},0n)).toThrow('중복');expect(()=>makeEntries([{...rows[0],amount:'0.0000000000000000001'}],{...common,mode:'lock'},0n)).toThrow('18자리');expect(()=>makeEntries(rows,{...common,mode:'linear',end:'2029-01-01T00:00'},0n)).toThrow('순서')});
+it('handles quoted CSV names, BOM and leap-year month ends',()=>{expect(parseCsv('\uFEFFaddress,amount,name,note\r\n'+recipient+',1.5,"A, B","note"')[0].name).toBe('A, B');expect(addMonths('2032-01-31T09:00:00',1)).toBe('2032-02-29T09:00:00')});

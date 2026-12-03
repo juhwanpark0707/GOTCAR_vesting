@@ -13,6 +13,7 @@ const mock = vi.hoisted(() => {
     contractAddress: "0x3333333333333333333333333333333333333333",
     enabled: true,
     contractType: "reviewed-oz-v5",
+    verification: {reviewed:true,sourceUrl:"https://example.invalid/verified",runtimeCodeHash:"0x"+"1".repeat(64)},
   };
   return {
     account,

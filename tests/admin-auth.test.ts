@@ -1,0 +1,15 @@
+import {afterEach,it,expect,vi} from 'vitest';
+import {privateKeyToAccount} from 'viem/accounts';
+import {makeChallenge,verifyChallenge,requireAdmin,adminReady,cookie,sessionCookie} from '../server/adminAuth';
+import type {SponsorStore} from '../server/store';
+// Public, deterministic test keys; never used on a network.
+const account=privateKeyToAccount(('0x'+'11'.repeat(32)) as `0x${string}`);
+const other=privateKeyToAccount(('0x'+'22'.repeat(32)) as `0x${string}`);
+const env={ADMIN_WALLET_ADDRESS:account.address,ADMIN_APP_ORIGIN:'https://gotcar-claim-portal.vercel.app',SPONSOR_REDIS_REST_URL:'https://store.invalid',SPONSOR_REDIS_REST_TOKEN:'test-only'};
+function memory(){const data=new Map<string,unknown>();return {data,async put(k:string,v:unknown){data.set(k,v)},async get(k:string){return data.get(k)||null},async throttle(){},async command(_cmd:string,_lua:string,_n:number,key:string,expected:string){if(JSON.stringify(data.get(key))!==expected)return 0;data.delete(key);return 1}} as unknown as SponsorStore}
+afterEach(()=>vi.useRealTimers());
+it('fails closed without an administrator or Redis configuration',()=>{expect(adminReady({})).toBe(false);expect(adminReady({...env,ADMIN_WALLET_ADDRESS:''})).toBe(false);expect(adminReady(env)).toBe(true)});
+it('rejects an unlisted wallet before issuing a challenge',async()=>{await expect(makeChallenge(env,other.address,'ip',memory())).rejects.toThrow('denied')});
+it('accepts only the administrator signature and consumes the nonce once',async()=>{const store=memory();const challenge=await makeChallenge(env,account.address,'ip',store);const signature=await account.signMessage({message:challenge.message});const session=await verifyChallenge(env,challenge.id,signature,challenge.id,store);expect((await requireAdmin(env,session.token,store)).address).toBe(account.address);await expect(verifyChallenge(env,challenge.id,signature,challenge.id,store)).rejects.toThrow('denied');expect(cookie(sessionCookie,session.token,1800)).toContain('HttpOnly; Secure; SameSite=Strict')});
+it('rejects a forged signature or missing browser nonce',async()=>{const store=memory();const c=await makeChallenge(env,account.address,'ip',store);const forged=await other.signMessage({message:c.message});await expect(verifyChallenge(env,c.id,forged,c.id,store)).rejects.toThrow('denied');const real=await account.signMessage({message:c.message});await expect(verifyChallenge(env,c.id,real,undefined,store)).rejects.toThrow('denied')});
+it('rejects expired challenges and invalidates sessions when the administrator changes',async()=>{vi.useFakeTimers();const store=memory();const c=await makeChallenge(env,account.address,'ip',store);const signature=await account.signMessage({message:c.message});vi.advanceTimersByTime(301000);await expect(verifyChallenge(env,c.id,signature,c.id,store)).rejects.toThrow('denied');vi.useRealTimers();const c2=await makeChallenge(env,account.address,'ip',store);const s=await verifyChallenge(env,c2.id,await account.signMessage({message:c2.message}),c2.id,store);await expect(requireAdmin({...env,ADMIN_WALLET_ADDRESS:other.address},s.token,store)).rejects.toThrow('denied')});
