@@ -9,7 +9,8 @@ import {
 } from "viem";
 import { config, publicClient } from "../config/network";
 import { tokenAddress } from "../config/token";
-import { vestingContracts, type Allocation } from "../config/vestingContracts";
+import { type Allocation } from "../config/vestingContracts";
+import { requireReviewed } from "../contracts/policy";
 import { readVesting, type VestingSnapshot } from "../contracts/adapters/ozV5";
 import { ozV5Abi } from "../contracts/abi/ozV5";
 import { sponsorAvailable, sponsorRequest, checkedIntent } from '../sponsorClient';
@@ -151,7 +152,8 @@ export function useClaim(onSuccess: () => void) {
     setHash(undefined);
     setReceived(undefined);
     try {
-      if (!vestingContracts.includes(item) || !tokenAddress)
+      requireReviewed(item);
+      if (!tokenAddress)
         throw new Error("Contract verification pending");
       await checkSession(address);
       const snapshot = await readVesting(item, address);

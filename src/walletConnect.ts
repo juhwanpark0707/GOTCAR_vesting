@@ -1,3 +1,4 @@
+import { knownAllocations } from "./contracts/registry";
 import { createConnector } from "wagmi";
 import {
   encodeFunctionData,
@@ -8,7 +9,6 @@ import {
   type EIP1193Provider,
 } from "viem";
 import type UniversalProvider from "@walletconnect/universal-provider";
-import { vestingContracts } from "./config/vestingContracts";
 import { tokenAddress } from "./config/token";
 import { ozV5Abi } from "./contracts/abi/ozV5";
 import { requireReviewed } from "./contracts/policy";
@@ -94,7 +94,7 @@ export function gotcarWalletConnect(projectId: string, rpcUrl: string) {
         if (method === 'eth_signTypedData_v4') {
           const [signer, encoded] = params as [Address, string];
           const data = JSON.parse(encoded);
-          const item = vestingContracts.find(v =>
+          const item = knownAllocations().find(v =>
             isAddressEqual(v.contractAddress, data.domain?.verifyingContract) &&
             isAddressEqual(v.beneficiary, signer));
           if (!item || currentChain !== 56 || !accounts().some(a => isAddressEqual(a, signer)))
@@ -111,7 +111,7 @@ export function gotcarWalletConnect(projectId: string, rpcUrl: string) {
           const [tx] = params as [
             { to: Address; from: Address; data: string; value?: string },
           ];
-          const item = vestingContracts.find((v) =>
+          const item = knownAllocations().find((v) =>
             isAddressEqual(v.contractAddress, tx.to),
           );
           if (

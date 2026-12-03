@@ -15,13 +15,14 @@ await mkdir(destination) // EEXIST is intentional: preserve previous releases.
 let copied = 0
 async function copyTree(name) {
   for (const entry of await readdir(path.join(source, name), { withFileTypes: true })) {
+    if (entry.name === 'node_modules') continue
     if (entry.isSymbolicLink()) throw Error('Release source must not contain symlinks.')
     const child = path.join(name, entry.name)
     if (entry.isDirectory()) await copyTree(child)
     else { await mkdir(path.dirname(path.join(destination, child)), { recursive: true }); await copyFile(path.join(source, child), path.join(destination, child)); copied++ }
   }
 }
-for (const name of ['src', 'public', 'tests', 'e2e', 'scripts', 'artifacts/verification', '.github']) await copyTree(name)
+for (const name of ['contract-tests', 'contracts', 'server', 'api', 'src', 'public', 'tests', 'e2e', 'scripts', 'artifacts/verification', '.github']) await copyTree(name)
 for (const name of ['.gitignore', '.nvmrc', '.env.example', 'package.json', 'package-lock.json', 'index.html', 'tsconfig.json', 'vite.config.ts', 'vitest.config.ts', 'playwright.config.ts', 'vercel.json', 'README.md', 'TEST-REPORT.md', 'VERCEL-DEPLOY.md']) {
   await copyFile(path.join(source, name), path.join(destination, name)); copied++
 }

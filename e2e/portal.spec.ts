@@ -16,6 +16,7 @@ const vestedSelector = encodeFunctionData({
 }).slice(0, 10);
 test.beforeEach(async ({ page }) => {
   if (process.env.RUN_LIVE_UI === "1") return;
+  await page.route("**/api/allocations?**", route=>route.fulfill({json:{allocations:[]}}));
   await page.route('**/api/sponsor', route => route.fulfill({ json: {
     enabled: true, sponsorAddress: '0x3D1380CC11D218a5e3916439b797b3C0D5B58ECe',
   } }));
@@ -323,4 +324,69 @@ test("live dashboard read-only", async ({ page }) => {
     path: "artifacts/live-connected.png",
     fullPage: true,
   });
+});
+
+
+test('administrator stays locked until an address is configured', async ({page})=>{
+ await page.route('**/api/admin',route=>route.fulfill({json:{ready:false,authenticated:false}}));
+ await page.goto('/admin');
+ await expect(page.getByRole('heading',{name:'관리자 지갑 등록 대기'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'지급 일정 검토'})).toHaveCount(0);
+ await page.evaluate(()=>localStorage.setItem('administrator','true'));
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'관리자 지갑 등록 대기'})).toBeVisible();
+});
+
+test('authenticated administrator previews schedules without signing or moving tokens',async({page})=>{
+ const {runtimeCode}=await import('../src/admin/contract');
+ const administrator='0xFFD3155A284e2AAd3A86D45E84A9d7e5d9e4fEC5';
+ const factory='0x1234567890123456789012345678901234567890';
+ const token='0x368f4FB7884Bd182E45970eE1b8Becb9E53fd975';
+ await injectWallet(page);
+ await page.route('**/api/admin**',route=>{
+  if(route.request().method()!=='GET')throw Error('NO ADMIN TRANSACTIONS IN UI TEST');
+  return route.fulfill({json:{ready:true,authenticated:true,address:administrator,expires:Date.now()+1800000,factory:{address:factory,transaction:'0x'+'1'.repeat(64)}}});
+ });
+ await page.route('https://bsc-dataseed.bnbchain.org/**',async route=>{
+  const request=route.request().postDataJSON();
+  const respond=(r:any)=>{let result;
+   if(r.method==='eth_chainId')result='0x38';
+   else if(r.method==='eth_getBalance')result='0xde0b6b3a7640000';
+   else if(r.method==='eth_getCode')result=r.params[0].toLowerCase()===factory?runtimeCode('factory',{admin:administrator,token}):fixture.code[token.toLowerCase()];
+   else if(r.method==='eth_call')result=encodeAbiParameters([{type:'uint256'}],[1000000n*10n**18n]);
+   else if(r.method==='eth_estimateGas')result='0x4c4b40';
+   else if(r.method==='eth_gasPrice')result='0x5f5e100';
+   else if(r.method==='eth_getBlockByNumber')result=fixture.block;
+   else throw Error('Unexpected admin RPC '+r.method);
+   return {jsonrpc:'2.0',id:r.id,result};
+  };await route.fulfill({json:Array.isArray(request)?request.map(respond):respond(request)});
+ });
+ await page.goto('/admin');
+ await page.getByRole('button',{name:'MetaMask / 브라우저 지갑',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'지급 대상과 일정'})).toBeVisible();
+ await page.getByLabel('지급 방식',{exact:true}).selectOption('after-lock');
+ await page.getByLabel('락업 해제',{exact:true}).fill('2090-01-01T09:00:00');
+ await page.getByLabel('베스팅 종료',{exact:true}).fill('2091-01-01T09:00:00');
+ await page.getByLabel('수령 지갑 주소',{exact:true}).fill('0x1111111111111111111111111111111111111111');
+ await page.getByLabel('수량 (GOTCAR)',{exact:true}).fill('1000');
+ await expect(page.getByText('1000000',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'지급 일정 검토',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'실행 전 최종 확인'})).toBeVisible();
+ await expect(page.getByText('0 GOTCAR 해제',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'지갑에서 승인하고 지급 등록'})).toBeDisabled();
+ await page.screenshot({path:'artifacts/admin-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:'artifacts/admin-mobile.png',fullPage:true});
+ await page.evaluate(({administrator})=>{
+  const rows=[{recipient:'0x1111111111111111111111111111111111111111',amount:'1000',name:'',note:''}];
+  const schedule={mode:'lock',zone:'Asia/Singapore',start:'2090-01-01T09:00:00',unlock:'2090-01-01T09:00:00',end:'2091-01-01T09:00:00'};
+  const jobs=[{id:'0x'+'a'.repeat(64),state:'unknown',rows,entries:[{beneficiary:rows[0].recipient,amount:'1000000000000000000000',start:'3786944400',duration:'0',cliff:'0',mode:0}]}];
+  localStorage.setItem('gotcar:admin:draft:v1:'+administrator.toLowerCase(),JSON.stringify({rows,schedule,jobs}));
+ },{administrator});
+ await page.reload();
+ await expect(page.getByText(/전송 상태 미확인 · 거래 번호로 복구 필요/)).toBeVisible();
+ await page.getByLabel('저장된 수령 주소·수량·일정과 지갑 거래 내역을 확인했습니다.',{exact:true}).check();
+ await expect(page.getByRole('button',{name:'남은 처리 이어가기',exact:true})).toBeDisabled();
+
 });

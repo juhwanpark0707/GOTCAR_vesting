@@ -1,3 +1,4 @@
+import { resolveAllocation } from "./registry.js";
 import { createHash, randomBytes } from 'node:crypto';
 import { createPublicClient, encodeFunctionData, http, isAddressEqual, keccak256, parseEther, type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -49,10 +50,9 @@ export function createSponsor(env: NodeJS.ProcessEnv) {
   const origin = env.SPONSOR_APP_ORIGIN!.trim();
 
   async function verifyContract(intent: ClaimIntent) {
-    const item = vestingContracts.find(item => item.enabled && item.verification?.reviewed &&
-      item.contractType !== 'unverified' && isAddressEqual(item.contractAddress, intent.contract) &&
-      isAddressEqual(item.beneficiary, intent.beneficiary));
-    if (!item || intent.audience !== origin) throw new Error('Sponsor verification failed');
+    const allocationId = vestingContracts.find(a=>isAddressEqual(a.contractAddress,intent.contract))?.id || 'factory-'+intent.contract.toLowerCase();
+    const item = await resolveAllocation(env, allocationId, intent.beneficiary);
+    if (!item || !item.enabled || !item.verification?.reviewed || item.contractType==='unverified' || !isAddressEqual(item.contractAddress,intent.contract) || intent.audience !== origin) throw new Error('Sponsor verification failed');
     if (await client.getChainId() !== 56) throw new Error('Sponsor verification failed');
     const blockNumber = await client.getBlockNumber();
     const [code, tokenCode, owner, amount] = await Promise.all([
@@ -125,7 +125,7 @@ export function createSponsor(env: NodeJS.ProcessEnv) {
     },
     async challenge(beneficiary: string, allocationId: string, ip: string) {
       if (!addressPattern.test(beneficiary)) throw new Error('Sponsor invalid request');
-      const item = vestingContracts.find(item => item.id === allocationId && isAddressEqual(item.beneficiary, beneficiary as Address));
+      const item = await resolveAllocation(env, allocationId, beneficiary as Address);
       if (!item) throw new Error('Sponsor verification failed');
       const hour = Math.floor(Date.now() / 3600000);
       await store.throttle(`gotcar:sponsor:ip:${hour}:${createHash('sha256').update(ip).digest('hex')}`, 40, 3700);

@@ -1,0 +1,41 @@
+import {beforeEach,it,expect,vi} from 'vitest';
+import {encodeAbiParameters,encodeEventTopics,encodeFunctionData,type Address,type Hex} from 'viem';
+import {factoryAbi,runtimeCode} from '../src/admin/contract';
+import {digestEntries} from '../src/admin/model';
+import {sponsoredToken} from '../src/config/sponsor';
+const mock=vi.hoisted(()=>({data:new Map<string,string>(),sets:new Map<string,Set<string>>(),code:vi.fn(),receipt:vi.fn(),tx:vi.fn(),chain:vi.fn(),block:vi.fn(),read:vi.fn()}));
+vi.mock('viem',async original=>({...await original<typeof import('viem')>(),createPublicClient:()=>({getCode:mock.code,getTransactionReceipt:mock.receipt,getTransaction:mock.tx,getChainId:mock.chain,getBlockNumber:mock.block,readContract:mock.read})}));
+vi.mock('../server/store.js',()=>({SponsorStore:class{async get(k:string){const v=mock.data.get(k);return v?JSON.parse(v):null}async command(command:string,key:string,...args:(string|number)[]){if(command==='GET')return mock.data.get(key)||null;if(command==='MGET')return [key,...args].map(k=>mock.data.get(String(k))||null);if(command==='SET'){if(args.includes('NX')&&mock.data.has(key))return null;mock.data.set(key,String(args[0]));return 'OK'}if(command==='SADD'){const set=mock.sets.get(key)||new Set();set.add(String(args[0]));mock.sets.set(key,set);return 1}if(command==='SMEMBERS')return [...(mock.sets.get(key)||[])];if(command==='ZADD'){const set=mock.sets.get(key)||new Set();set.add(String(args[1]));mock.sets.set(key,set);return 1}if(command==='ZREVRANGE')return [...(mock.sets.get(key)||[])];throw Error('Unexpected store command')}}}));
+import {registerBatch,registeredAllocations,resolveAllocation} from '../server/registry';
+const admin='0x1111111111111111111111111111111111111111' as Address;
+const recipient='0x2222222222222222222222222222222222222222' as Address;
+const factory='0x3333333333333333333333333333333333333333' as Address;
+const wallet='0x4444444444444444444444444444444444444444' as Address;
+const hash=('0x'+'a'.repeat(64)) as Hex;const batchId=('0x'+'b'.repeat(64)) as Hex;
+const entry={beneficiary:recipient,amount:100n*10n**18n,start:2000000000n,duration:1000n,cliff:0n,mode:1};
+const env={ADMIN_WALLET_ADDRESS:admin,SPONSOR_REDIS_REST_URL:'https://redis.invalid',SPONSOR_REDIS_REST_TOKEN:'test-only'};
+beforeEach(()=>{
+ vi.clearAllMocks();mock.data.clear();mock.sets.clear();
+ mock.data.set('gotcar:admin:factory:'+admin,JSON.stringify({address:factory,transaction:hash}));
+ mock.chain.mockResolvedValue(56);mock.block.mockResolvedValue(102n);mock.read.mockResolvedValue(recipient);
+ mock.code.mockImplementation(({address}:{address:Address})=>Promise.resolve(address===factory?runtimeCode('factory',{admin,token:sponsoredToken}):runtimeCode('wallet',{_start:entry.start,_duration:entry.duration,_cliff:entry.start})));
+ mock.tx.mockResolvedValue({from:admin,input:encodeFunctionData({abi:factoryAbi,functionName:'createBatch',args:[batchId,[entry]]})});
+ const event={address:factory,topics:encodeEventTopics({abi:factoryAbi,eventName:'AllocationCreated',args:{batchId,wallet,beneficiary:recipient}}),data:encodeAbiParameters([{type:'uint256'},{type:'uint256'},{type:'uint64'},{type:'uint64'},{type:'uint64'},{type:'uint8'}],[0n,entry.amount,entry.start,entry.duration,0n,1])};
+ const summary={address:factory,topics:encodeEventTopics({abi:factoryAbi,eventName:'BatchCreated',args:{batchId}}),data:encodeAbiParameters([{type:'bytes32'},{type:'uint256'},{type:'uint256'}],[digestEntries([entry]),1n,entry.amount])};
+ mock.receipt.mockResolvedValue({status:'success',to:factory,blockNumber:100n,logs:[event,summary]});
+});
+it('registers only confirmed canonical factory wallets and excludes private notes from public allocations',async()=>{
+ await registerBatch(env,hash,[{name:'Private person',note:'Private agreement'}]);
+ const list=await registeredAllocations(env,recipient);expect(list).toHaveLength(1);expect(list[0].contractAddress).toBe(wallet);expect(JSON.stringify(list)).not.toContain('Private');
+ expect((await resolveAllocation(env,'factory-'+wallet,recipient))?.id).toBe('factory-'+wallet);
+ await registerBatch(env,hash);expect(await registeredAllocations(env,recipient)).toHaveLength(1);
+ expect(await resolveAllocation(env,'factory-'+wallet,admin)).toBeUndefined();
+});
+it.each(['wrong-chain','failed-receipt','wrong-sender','wrong-code','wrong-owner'])('rejects %s without registering a claim',async reason=>{
+ if(reason==='wrong-chain')mock.chain.mockResolvedValue(1);
+ if(reason==='failed-receipt')mock.receipt.mockResolvedValue({status:'reverted'});
+ if(reason==='wrong-sender')mock.tx.mockResolvedValue({from:recipient});
+ if(reason==='wrong-code')mock.code.mockResolvedValue('0x6000');
+ if(reason==='wrong-owner')mock.read.mockResolvedValue(admin);
+ await expect(registerBatch(env,hash)).rejects.toThrow();expect(await registeredAllocations(env,recipient)).toHaveLength(0);
+});

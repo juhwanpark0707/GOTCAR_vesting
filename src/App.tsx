@@ -7,7 +7,8 @@ import {
   useDisconnect,
   useSwitchChain,
 } from "wagmi";
-import { useQueries } from "@tanstack/react-query";
+import { loadAllocations, knownAllocations } from "./contracts/registry";
+import { useQuery, useQueries } from "@tanstack/react-query";
 import { formatUnits, isAddress, isAddressEqual } from "viem";
 import { messages, localError, languageOptions, locales, type Language } from "./i18n";
 import { explorer } from "./config/network";
@@ -62,7 +63,9 @@ export default function App() {
   const [input, setInput] = useState("");
   const [lookupMessage, setLookupMessage] = useState<keyof typeof t>();
   const [copied, setCopied] = useState(false);
-  const allocations = findAllocations(vestingContracts, address);
+  const additionalQuery = useQuery({queryKey:['registered-allocations', address], queryFn:()=>loadAllocations(address!), enabled:!!address&&chainId===56, staleTime:30000, refetchInterval:60000});
+  const registry = additionalQuery.data ? knownAllocations() : vestingContracts;
+  const allocations = findAllocations(registry, address);
   const correctChain = chainId === 56;
   const queries = useQueries({
     queries: allocations.map((item) => ({
@@ -136,7 +139,7 @@ export default function App() {
   function lookup() {
     if (!isAddress(input, { strict: false }))
       return setLookupMessage("invalid");
-    const item = vestingContracts.find(
+    const item = registry.find(
       (v) => v.enabled && isAddressEqual(v.contractAddress, input),
     );
     if (!item) return setLookupMessage("untrusted");
@@ -322,7 +325,8 @@ export default function App() {
                   {t.refresh}
                 </button>
               </div>
-              {allocations.length === 0 && (
+              {additionalQuery.isError && allocations.length === 0 && <div className="notice warning" role="alert">{t.networkError}<button className="text-button" onClick={()=>void additionalQuery.refetch()}>{t.retry}</button></div>}
+              {allocations.length === 0 && !additionalQuery.isLoading && !additionalQuery.isError && (
                 <div className="empty">
                   <p>{t.empty}</p>
                   <span>{t.emptyDetail}</span>
@@ -340,7 +344,7 @@ export default function App() {
                       <h3>
                         {item.id === "allocation-001"
                           ? t.allocation
-                          : item.label}
+                          : item.id.startsWith("factory-") ? t.allocations : item.label}
                       </h3>
                       <span
                         className={`status ${data?.claimable ? "ready" : ""}`}
