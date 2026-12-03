@@ -41,4 +41,4 @@ export function parseCsv(text:string):DraftRow[]{
  if(records.length>100)throw Error('CSV는 100행까지 지원합니다.');
  return records.map(r=>{if(r.length<2||r.length>4)throw Error('CSV 열은 address,amount,name,note 순서입니다.');return{recipient:r[0],amount:r[1],name:(r[2]||'').slice(0,80),note:(r[3]||'').slice(0,200)}});
 }
-export type SavedBatch={id:Hex;entries:Entry[];rows:DraftRow[];txHash?:Hex;state:'draft'|'pending'|'confirmed'|'registered'};
+export type SavedBatch={id:Hex;entries:Entry[];rows:DraftRow[];txHash?:Hex;state:'draft'|'unknown'|'pending'|'confirmed'|'registered'};
